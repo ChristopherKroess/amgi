@@ -84,6 +84,7 @@ struct DispatchTableTests {
         Method(ServiceID.scheduler, SchedulerMethod.scheduleCardsAsNew, "schedule_cards_as_new"),
         Method(ServiceID.scheduler, SchedulerMethod.setDueDate, "set_due_date"),
         Method(ServiceID.scheduler, SchedulerMethod.sortCards, "sort_cards"),
+        Method(ServiceID.scheduler, SchedulerMethod.describeNextStates, "describe_next_states"),
         Method(ServiceID.scheduler, SchedulerMethod.customStudy, "custom_study"),
         Method(ServiceID.scheduler, SchedulerMethod.customStudyDefaults, "custom_study_defaults"),
         Method(ServiceID.scheduler, SchedulerMethod.repositionDefaults, "reposition_defaults"),

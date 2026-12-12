@@ -78,6 +78,7 @@ enum SchedulerMethod {
     static let scheduleCardsAsNew: UInt32 = 17
     static let setDueDate: UInt32 = 19
     static let sortCards: UInt32 = 21
+    static let describeNextStates: UInt32 = 24
     static let customStudy: UInt32 = 27
     static let customStudyDefaults: UInt32 = 28
     static let repositionDefaults: UInt32 = 29

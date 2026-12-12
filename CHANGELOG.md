@@ -48,7 +48,27 @@ engine's own RPC and probed against a live collection.
 - Fix: the Library failed with "Couldn't Load Decks" on Xcode 27 builds. The
   static linker dropped the objects holding `DeckClient`'s and `StatsClient`'s
   live dependency conformances, so the app and the watch silently used the
-  unimplemented test clients. Both composition roots now bind them.
+  unimplemented test clients. Both composition roots now bind them. The
+  widgets read their snapshot through the same client, so they fill again too.
+- Fix (#52): long MathJax no longer runs off the card. Display equations wider
+  than the card scroll sideways inside their own box, wide inline math is
+  contained the same way, and the answer bar no longer covers the last line
+  when a card's CSS zeroes the body padding. The field editor grows with its
+  text instead of capping at 160 points, so a long equation stays editable to
+  its end.
+- Fix (#25): the answer buttons show the engine's own interval labels
+  (`describe_next_states`), so a 30-second relearning step reads "<1m" rather
+  than "0m", and hours, months and years round the way desktop rounds them.
+- Fix (#23): sideloaded builds whose App Group AltStore or SideStore renamed
+  find it through `ALTAppGroups`, so the widgets and the app share their data
+  again.
+- Fix (#49): decks in the grid layout each own their long-press menu. The grid
+  shared one list row, so a long press could open the neighbouring card's menu,
+  and its Delete confirmation could fail to appear.
+- Fix (#2): the Reviews, Cards Added and Future Due charts span the whole
+  selected period with ticks labelled "Today", "-7d", "3mo" and so on, instead
+  of shrinking the axis to the days that happen to have bars and clipping the
+  bar at its edge.
 
 ## 0.2.0 — 2026-09-19
 

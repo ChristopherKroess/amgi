@@ -13,152 +13,211 @@ import PencilKit
 import Theme
 import AnkiKit
 
-/// Drawing surface plus a floating glass tool strip: pen, highlighter,
-/// eraser, colour, straight-line highlighting, undo and clear.
+/// The drawing surface over the card. Its tools live in the navigation bar
+/// (`WhiteboardToolbar`), which takes over from the review controls while
+/// the whiteboard is on, so nothing floats over the card itself. Markings
+/// stay on the card after the tools close, until the next card.
 struct WhiteboardOverlay: View {
-    /// Changing this clears the board — the review passes the card id.
-    let clearToken: CardID?
+    let controller: WhiteboardController
 
     @Environment(\.palette) private var palette
-    @State private var controller = WhiteboardController()
-    @State private var showColors = false
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            WhiteboardCanvas(controller: controller, defaultInk: UIColor(palette.textPrimary))
-                .accessibilityLabel("Whiteboard")
-                .accessibilityHint("Draw or highlight to work out the answer. Cleared on the next card.")
-
-            VStack(alignment: .trailing, spacing: 8) {
-                controls
-                if showColors, controller.tool != .eraser {
-                    colorPalette
-                        .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
-                }
-            }
-            .padding(8)
-            .animation(AmgiMotion.standard, value: showColors)
-            .animation(AmgiMotion.standard, value: controller.tool)
-        }
-        .onChange(of: clearToken) { _, _ in controller.clear(recordUndo: false) }
+        WhiteboardCanvas(controller: controller, defaultInk: UIColor(palette.textPrimary))
+            .accessibilityLabel("Whiteboard")
+            .accessibilityHint("Draw or highlight on the card. Stays until the next card.")
     }
+}
 
-    // MARK: - Tool strip
+/// The navigation bar while drawing, the way Notes does it: the three tools
+/// on the left, undo and the pencil (to finish) on the right. Tapping the
+/// tool that is already selected opens its options — colours for pen and
+/// highlighter, plus straight lines for the highlighter, and Clear for the
+/// eraser — which keeps the bar to five items, so it fits small phones.
+struct WhiteboardToolbar: ToolbarContent {
+    let controller: WhiteboardController
+    let shortcutsEnabled: Bool
+    let onDone: () -> Void
 
-    private var controls: some View {
-        HStack(spacing: 2) {
-            toolButton("Pen", systemImage: "pencil.tip", selected: controller.tool == .pen) {
-                select(.pen)
-            }
-            toolButton("Highlighter", systemImage: "highlighter", selected: controller.tool == .highlighter) {
-                select(.highlighter)
-            }
-            toolButton("Eraser", systemImage: "eraser", selected: controller.tool == .eraser) {
-                select(.eraser)
-            }
-
-            if controller.tool != .eraser {
-                divider
-                Button {
-                    showColors.toggle()
-                } label: {
-                    Circle()
-                        .fill(Color(uiColor: controller.currentSwatch.color(defaultInk: controller.defaultInk)))
-                        .frame(width: 20, height: 20)
-                        .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5))
-                        .frame(width: 34, height: 34)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Colour: \(controller.currentSwatch.name)")
-                .accessibilityHint("Shows the colours")
-            }
-
-            if controller.tool == .highlighter {
-                toolButton(
-                    controller.straightHighlights ? "Straight Lines On" : "Straight Lines Off",
-                    systemImage: "line.diagonal",
-                    selected: controller.straightHighlights
-                ) {
-                    controller.straightHighlights.toggle()
-                }
-            }
-
-            divider
-            toolButton("Undo Stroke", systemImage: "arrow.uturn.backward", selected: false) {
+    var body: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            WhiteboardToolButton(controller: controller, tool: .pen, label: "Pen", systemImage: "pencil.tip")
+            WhiteboardToolButton(controller: controller, tool: .highlighter, label: "Highlighter", systemImage: "highlighter")
+            WhiteboardToolButton(controller: controller, tool: .eraser, label: "Eraser", systemImage: "eraser")
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            WhiteboardActionButton(label: "Undo Stroke", systemImage: "arrow.uturn.backward") {
                 controller.undo()
             }
             .disabled(!controller.canUndo)
-            toolButton("Clear Whiteboard", systemImage: "trash", selected: false) {
-                controller.clear(recordUndo: true)
-            }
-            .disabled(controller.isEmpty)
+            .keyboardShortcut(shortcutsEnabled ? KeyboardShortcut("z", modifiers: .command) : nil)
+            WhiteboardDoneButton(shortcutsEnabled: shortcutsEnabled, onDone: onDone)
         }
-        .padding(4)
-        .amgiMaterial(.light, in: Capsule())
+    }
+}
+
+private struct WhiteboardToolButton: View {
+    let controller: WhiteboardController
+    let tool: WhiteboardController.Tool
+    let label: String
+    let systemImage: String
+
+    @Environment(\.palette) private var palette
+    @State private var showOptions = false
+
+    private var selected: Bool { controller.tool == tool }
+
+    /// Pen and highlighter wear their ink, so the colour shows without
+    /// opening anything; the eraser shows selection in the accent.
+    private var tint: Color {
+        switch tool {
+        case .pen:
+            Color(uiColor: controller.penSwatch.color(defaultInk: controller.defaultInk))
+        case .highlighter:
+            Color(uiColor: controller.highlighterSwatch.color(defaultInk: controller.defaultInk))
+        case .eraser:
+            palette.accent
+        }
     }
 
-    private var divider: some View {
-        Rectangle()
-            .fill(palette.separator)
-            .frame(width: 1, height: 20)
-            .padding(.horizontal, 2)
-    }
-
-    private var colorPalette: some View {
-        let swatches = controller.tool == .highlighter ? WhiteboardSwatch.highlighter : WhiteboardSwatch.pen
-        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 4), count: 6), spacing: 4) {
-            ForEach(swatches) { swatch in
-                let selected = swatch == controller.currentSwatch
-                Button {
-                    controller.setSwatch(swatch)
-                } label: {
-                    Circle()
-                        .fill(Color(uiColor: swatch.color(defaultInk: controller.defaultInk)))
-                        .frame(width: 24, height: 24)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(selected ? palette.accent : .white.opacity(0.35), lineWidth: selected ? 2.5 : 1)
-                                .padding(selected ? -4 : 0)
-                        )
-                        .frame(width: 34, height: 34)
-                        .contentShape(Circle())
+    var body: some View {
+        Button {
+            if selected {
+                showOptions = true
+            } else {
+                controller.tool = tool
+            }
+        } label: {
+            Image(systemName: systemImage)
+                .symbolVariant(selected ? .fill : .none)
+                .foregroundStyle(selected ? tint : palette.textSecondary)
+                .padding(.bottom, 3)
+                .overlay(alignment: .bottom) {
+                    // A short bar under the active tool, like Notes.
+                    Capsule()
+                        .fill(selected ? tint : .clear)
+                        .frame(width: 14, height: 3)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(swatch.name)
-                .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "Shows options" : "")
+        .popover(isPresented: $showOptions) {
+            Group {
+                if tool == .eraser {
+                    WhiteboardEraserOptions(controller: controller) { showOptions = false }
+                } else {
+                    WhiteboardPalette(controller: controller)
+                }
             }
-        }
-        .fixedSize()
-        .padding(8)
-        .amgiMaterial(.light, in: RoundedRectangle(cornerRadius: AmgiRadius.hero, style: .continuous))
-    }
-
-    private func select(_ tool: WhiteboardController.Tool) {
-        if controller.tool == tool, tool != .eraser {
-            showColors.toggle()
-        } else {
-            controller.tool = tool
+            .presentationCompactAdaptation(.popover)
         }
     }
 
-    private func toolButton(
-        _ label: String,
-        systemImage: String,
-        selected: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
+    private var accessibilityLabel: String {
+        switch tool {
+        case .pen: "\(label), \(controller.penSwatch.name)"
+        case .highlighter: "\(label), \(controller.highlighterSwatch.name)"
+        case .eraser: label
+        }
+    }
+}
+
+private struct WhiteboardEraserOptions: View {
+    let controller: WhiteboardController
+    let dismiss: () -> Void
+
+    var body: some View {
+        Button(role: .destructive) {
+            controller.clear(recordUndo: true)
+            dismiss()
+        } label: {
+            Label("Clear Whiteboard", systemImage: "trash")
+                .amgiFont(.body)
+        }
+        .disabled(controller.isEmpty)
+        .padding(16)
+    }
+}
+
+private struct WhiteboardActionButton: View {
+    let label: String
+    let systemImage: String
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .amgiFont(.captionBold)
-                .frame(width: 34, height: 34)
-                .foregroundStyle(selected ? palette.accent : palette.textPrimary)
-                .background(selected ? palette.accentSoft : .clear, in: Circle())
-                .contentShape(Circle())
+                .foregroundStyle(isEnabled ? palette.textPrimary : palette.textTertiary)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct WhiteboardDoneButton: View {
+    let shortcutsEnabled: Bool
+    let onDone: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: onDone) {
+            Image(systemName: "pencil.and.scribble")
+                .foregroundStyle(palette.accent)
+        }
+        .keyboardShortcut(shortcutsEnabled ? KeyboardShortcut("w", modifiers: .command) : nil)
+        .accessibilityLabel("Hide Whiteboard")
+    }
+}
+
+private struct WhiteboardPalette: View {
+    let controller: WhiteboardController
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let swatches = controller.tool == .highlighter ? WhiteboardSwatch.highlighter : WhiteboardSwatch.pen
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 6), count: 6), spacing: 6) {
+                ForEach(swatches) { swatch in
+                    let selected = swatch == controller.currentSwatch
+                    Button {
+                        controller.setSwatch(swatch)
+                    } label: {
+                        Circle()
+                            .fill(Color(uiColor: swatch.color(defaultInk: controller.defaultInk)))
+                            .frame(width: 26, height: 26)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(selected ? palette.accent : palette.separator, lineWidth: selected ? 2.5 : 1)
+                                    .padding(selected ? -4 : 0)
+                            )
+                            .frame(width: 34, height: 34)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(swatch.name)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .fixedSize()
+
+            if controller.tool == .highlighter {
+                Toggle(isOn: Binding(
+                    get: { controller.straightHighlights },
+                    set: { controller.straightHighlights = $0 }
+                )) {
+                    Label("Straight lines", systemImage: "line.diagonal")
+                        .amgiFont(.body)
+                        .foregroundStyle(palette.textPrimary)
+                }
+                .tint(palette.accent)
+            }
+        }
+        .padding(16)
     }
 }
 
@@ -268,6 +327,10 @@ final class WhiteboardController {
             ?? WhiteboardSwatch.highlighter[0]
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
+        // PencilKit treats ink as light-mode colour and inverts it in dark
+        // mode: white ink drew near-black and yellow highlights olive. The
+        // swatches are already the colours meant on screen, so draw them as is.
+        canvas.overrideUserInterfaceStyle = .light
         // Finger and Pencil both draw: AnkiMobile's whiteboard is finger-first.
         canvas.drawingPolicy = .anyInput
         canvas.isScrollEnabled = false
@@ -426,4 +489,11 @@ private struct WhiteboardCanvas: UIViewRepresentable {
         }
     }
 }
+#else
+import Observation
+
+/// No whiteboard without PencilKit (macOS); the reviewer still holds one.
+@Observable
+@MainActor
+final class WhiteboardController {}
 #endif

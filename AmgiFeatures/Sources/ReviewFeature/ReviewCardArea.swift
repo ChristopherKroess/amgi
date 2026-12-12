@@ -37,6 +37,8 @@ struct ReviewCardArea: View {
     let lookupHighlight: LookupHighlight
     let shortcutsEnabled: Bool
     @Binding var lookupQuery: String?
+    /// Drawing state, owned by the reviewer so its toolbar can drive it.
+    let whiteboard: WhiteboardController
 
     @Environment(\.palette) private var palette
     @Shared(.appStorage(ReaderPreferences.Keys.dictionaryScanLength))
@@ -93,10 +95,17 @@ struct ReviewCardArea: View {
             cardFlipRegion
             #if canImport(UIKit) && canImport(PencilKit)
             .overlay {
-                if whiteboardEnabled {
-                    WhiteboardOverlay(clearToken: session.currentCardId)
+                // Markings outlive the tools: closing the whiteboard keeps them
+                // on the card (inert, so the card takes touches again) until
+                // the next card clears the board.
+                if whiteboardEnabled || !whiteboard.isEmpty {
+                    WhiteboardOverlay(controller: whiteboard)
+                        .allowsHitTesting(whiteboardEnabled)
                 }
             }
+            // Here rather than in the overlay, which isn't on screen when the
+            // board is empty: a new card must also drop the undo history.
+            .onChange(of: session.currentCardId) { _, _ in whiteboard.clear(recordUndo: false) }
             #endif
             .onChange(of: session.stopAudioRequestID) { _, _ in
                 if isNativeMode { nativeAudioPlayer.stop() }

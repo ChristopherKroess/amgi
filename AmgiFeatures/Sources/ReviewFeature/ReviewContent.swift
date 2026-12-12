@@ -46,6 +46,8 @@ struct ReviewContent: View {
     @State private var lookupHighlight = LookupHighlight()
     @Shared(.appStorage(ReviewPreferences.Keys.whiteboardEnabled))
     private var whiteboardEnabled = false
+    /// Shared by the canvas over the card and the drawing tools in the bar.
+    @State private var whiteboard = WhiteboardController()
 
     private var keyboardActive: Bool {
         destination == nil && !confirmDeleteNote
@@ -76,7 +78,8 @@ struct ReviewContent: View {
                         showNextReviewTime: showNextReviewTime,
                         lookupHighlight: lookupHighlight,
                         shortcutsEnabled: keyboardActive,
-                        lookupQuery: $destination.lookupText
+                        lookupQuery: $destination.lookupText,
+                        whiteboard: whiteboard
                     )
                 }
             }
@@ -89,44 +92,19 @@ struct ReviewContent: View {
             .navigationBarTitleDisplayMode(.inline)
             #if canImport(UIKit)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        onDismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .foregroundStyle(palette.textPrimary)
-                    }
-                    .accessibilityLabel("Close")
-                }
-                ToolbarItem(placement: .principal) {
-                    ReviewDeckTitle(session: session)
-                }
-                if showRemainingDays {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ReviewPositionCounter(session: session)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        $whiteboardEnabled.withLock { $0.toggle() }
-                    } label: {
-                        Image(systemName: "pencil.and.scribble")
-                            .foregroundStyle(whiteboardEnabled ? palette.accent : palette.textPrimary)
-                    }
-                    .accessibilityLabel(whiteboardEnabled ? "Hide Whiteboard" : "Show Whiteboard")
-                    .keyboardShortcut(keyboardActive ? KeyboardShortcut("w", modifiers: .command) : nil)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    CardActionsMenu(
-                        session: session,
-                        cardActions: cardActions,
-                        destination: $destination,
-                        confirmDeleteNote: $confirmDeleteNote
+                #if canImport(PencilKit)
+                if whiteboardEnabled {
+                    WhiteboardToolbar(
+                        controller: whiteboard,
+                        shortcutsEnabled: keyboardActive,
+                        onDone: { $whiteboardEnabled.withLock { $0 = false } }
                     )
+                } else {
+                    reviewToolbar
                 }
+                #else
+                reviewToolbar
+                #endif
             }
             #endif
             .cardActionPresentations(
@@ -167,6 +145,51 @@ struct ReviewContent: View {
             }
         }
     }
+
+
+    #if canImport(UIKit)
+    @ToolbarContentBuilder
+    private var reviewToolbar: some ToolbarContent {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        onDismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(palette.textPrimary)
+                    }
+                    .accessibilityLabel("Close")
+                }
+                ToolbarItem(placement: .principal) {
+                    ReviewDeckTitle(session: session)
+                }
+                if showRemainingDays {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ReviewPositionCounter(session: session)
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        $whiteboardEnabled.withLock { $0.toggle() }
+                    } label: {
+                        Image(systemName: "pencil.and.scribble")
+                            .foregroundStyle(whiteboardEnabled ? palette.accent : palette.textPrimary)
+                    }
+                    .accessibilityLabel(whiteboardEnabled ? "Hide Whiteboard" : "Show Whiteboard")
+                    .keyboardShortcut(keyboardActive ? KeyboardShortcut("w", modifiers: .command) : nil)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    CardActionsMenu(
+                        session: session,
+                        cardActions: cardActions,
+                        destination: $destination,
+                        confirmDeleteNote: $confirmDeleteNote
+                    )
+                }
+    }
+    #endif
 
     #if !canImport(UIKit)
     @ViewBuilder

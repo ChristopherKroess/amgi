@@ -51,4 +51,25 @@ void anki_free_response(uint8_t *data, size_t len);
  */
 void anki_close_backend(int64_t backend_ptr);
 
+/**
+ * Host callback performing one HTTP POST for the sync engine.
+ * request_json: {"url": string, "headers": [[name, value]]}; body: request body.
+ * The host sets *out_meta_json to {"status": int, "headers": [[name, value]],
+ * "error": string|null, "offline": bool, "timed_out": bool} and *out_body to
+ * the response body. Both buffers must be malloc'd; the engine frees them.
+ */
+typedef void (*anki_http_callback)(
+    const uint8_t *request_json, size_t request_json_len,
+    const uint8_t *body, size_t body_len,
+    uint8_t **out_meta_json, size_t *out_meta_json_len,
+    uint8_t **out_body, size_t *out_body_len
+);
+
+/**
+ * Route all sync traffic through `callback` (process-wide, set once).
+ * Needed on watchOS, which forbids the sockets the engine's HTTP client uses.
+ * @return 0 when installed, 1 if already set, -1 on a NULL callback.
+ */
+int anki_set_http_transport(anki_http_callback callback);
+
 #endif /* ANKI_BRIDGE_H */

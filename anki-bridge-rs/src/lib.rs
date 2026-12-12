@@ -144,3 +144,120 @@ unsafe fn set_output(data: Vec<u8>, out_data: *mut *mut u8, out_len: *mut usize)
         }
     }
 }
+
+// MARK: - Host HTTP transport
+
+/// Host callback that performs one HTTP POST.
+///
+/// `request_json` is UTF-8 JSON `{"url": String, "headers": [[name, value]]}`;
+/// `body` is the raw request body. On return the host fills
+/// `out_meta_json` with UTF-8 JSON
+/// `{"status": u16, "headers": [[name, value]], "error": String?,
+///   "offline": bool, "timed_out": bool}` and `out_body` with the response
+/// body. Both buffers must come from `malloc`; this crate frees them.
+pub type AnkiHttpCallback = unsafe extern "C" fn(
+    request_json: *const u8,
+    request_json_len: usize,
+    body: *const u8,
+    body_len: usize,
+    out_meta_json: *mut *mut u8,
+    out_meta_json_len: *mut usize,
+    out_body: *mut *mut u8,
+    out_body_len: *mut usize,
+);
+
+extern "C" {
+    fn free(ptr: *mut std::ffi::c_void);
+}
+
+#[derive(serde::Serialize)]
+struct HostRequestMeta<'a> {
+    url: &'a str,
+    headers: &'a [(String, String)],
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct HostResponseMeta {
+    status: u16,
+    headers: Vec<(String, String)>,
+    error: Option<String>,
+    offline: bool,
+    timed_out: bool,
+}
+
+/// Takes ownership of a malloc'd buffer and copies it out.
+unsafe fn take_buffer(ptr: *mut u8, len: usize) -> Vec<u8> {
+    if ptr.is_null() {
+        return Vec::new();
+    }
+    let out = unsafe { slice::from_raw_parts(ptr, len) }.to_vec();
+    unsafe { free(ptr.cast()) };
+    out
+}
+
+/// Routes every sync request through `callback` instead of the engine's own
+/// socket-based HTTP client. Process-wide and set-once.
+///
+/// Returns 0 when installed, 1 if a transport was already set, -1 on a null
+/// callback.
+///
+/// # Safety
+/// `callback` must stay valid for the life of the process and be safe to
+/// call from any thread.
+#[no_mangle]
+pub unsafe extern "C" fn anki_set_http_transport(callback: Option<AnkiHttpCallback>) -> c_int {
+    use anki::sync::http_client::transport::{
+        set_http_transport, TransportError, TransportResponse,
+    };
+    let Some(callback) = callback else { return -1 };
+    let installed = set_http_transport(Box::new(move |request| {
+        let failure = |message: String| TransportError {
+            message,
+            offline: false,
+            timed_out: false,
+        };
+        let meta = serde_json::to_vec(&HostRequestMeta {
+            url: &request.url,
+            headers: &request.headers,
+        })
+        .map_err(|e| failure(e.to_string()))?;
+        let mut meta_ptr: *mut u8 = std::ptr::null_mut();
+        let mut meta_len: usize = 0;
+        let mut body_ptr: *mut u8 = std::ptr::null_mut();
+        let mut body_len: usize = 0;
+        unsafe {
+            callback(
+                meta.as_ptr(),
+                meta.len(),
+                request.body.as_ptr(),
+                request.body.len(),
+                &mut meta_ptr,
+                &mut meta_len,
+                &mut body_ptr,
+                &mut body_len,
+            )
+        };
+        let meta = unsafe { take_buffer(meta_ptr, meta_len) };
+        let body = unsafe { take_buffer(body_ptr, body_len) };
+        let meta: HostResponseMeta = serde_json::from_slice(&meta)
+            .map_err(|e| failure(format!("bad transport response: {e}")))?;
+        if let Some(message) = meta.error {
+            return Err(TransportError {
+                message,
+                offline: meta.offline,
+                timed_out: meta.timed_out,
+            });
+        }
+        Ok(TransportResponse {
+            status: meta.status,
+            headers: meta.headers,
+            body,
+        })
+    }));
+    if installed {
+        0
+    } else {
+        1
+    }
+}

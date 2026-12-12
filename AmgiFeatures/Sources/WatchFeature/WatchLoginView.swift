@@ -96,15 +96,26 @@ public struct WatchLoginView: View {
             try? KeychainHelper.saveEndpoint(ep)
         }
         KeychainHelper.deleteCurrentEndpoint()
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            _ = try await SyncClient.login(username: username, password: password)
+            _ = try await SyncClient.login(username: user, password: password)
+        } catch let error as SyncError where error == .authFailed {
+            logger.error("Login rejected: \(error)")
+            submission = .failed("Login failed. Check your credentials.")
+            return
+        } catch {
+            logger.error("Login failed: \(error)")
+            submission = .failed("Couldn't reach the server: \(error.localizedDescription)")
+            return
+        }
+        do {
             // Initial sync to get the collection
             _ = try await syncClient.sync()
             submission = .idle
             onLoginSuccess()
         } catch {
-            logger.error("Login failed: \(error)")
-            submission = .failed("Login failed. Check your credentials.")
+            logger.error("Initial sync failed: \(error)")
+            submission = .failed("Signed in, but the first sync failed: \(error.localizedDescription)")
         }
     }
 }

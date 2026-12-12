@@ -130,7 +130,10 @@ extension SyncService: DependencyKey {
                     return hkey
                 } catch let error as BackendError {
                     logger.error("Login failed: \(error.message)")
-                    throw SyncError.authFailed
+                    // Only a rejected credential is an auth failure; a network
+                    // or TLS error keeps its own message so the UI can say so.
+                    if error.isSyncAuthError { throw SyncError.authFailed }
+                    throw SyncError(message: error.message)
                 }
             }
         )

@@ -1,0 +1,242 @@
+diff --git a/rslib/src/error/network.rs b/rslib/src/error/network.rs
+index 2df2da138..fa8bed044 100644
+--- a/rslib/src/error/network.rs
++++ b/rslib/src/error/network.rs
+@@ -223,6 +223,27 @@ impl From<HttpError> for AnkiError {
+             .and_then(|source| source.downcast_ref::<reqwest::Error>())
+         {
+             reqwest_error.into()
++        } else if let Some(status) = err.source.as_ref().and_then(|source| {
++            source.downcast_ref::<crate::sync::http_client::transport::TransportStatus>()
++        }) {
++            error_for_status_code(
++                err.context.clone(),
++                StatusCode::from_u16(status.0).unwrap_or(StatusCode::BAD_GATEWAY),
++            )
++        } else if let Some(failure) = err.source.as_ref().and_then(|source| {
++            source.downcast_ref::<crate::sync::http_client::transport::TransportError>()
++        }) {
++            NetworkError {
++                info: failure.message.clone(),
++                kind: if failure.offline {
++                    NetworkErrorKind::Offline
++                } else if failure.timed_out {
++                    NetworkErrorKind::Timeout
++                } else {
++                    NetworkErrorKind::Other
++                },
++            }
++            .into()
+         } else if err.code == StatusCode::REQUEST_TIMEOUT {
+             NetworkError {
+                 info: String::new(),
+diff --git a/rslib/src/sync/http_client/io_monitor.rs b/rslib/src/sync/http_client/io_monitor.rs
+index a13fa20c1..95485f6ce 100644
+--- a/rslib/src/sync/http_client/io_monitor.rs
++++ b/rslib/src/sync/http_client/io_monitor.rs
+@@ -30,7 +30,12 @@ use crate::sync::error::HttpError;
+ use crate::sync::error::HttpResult;
+ use crate::sync::error::OrHttpErr;
+ use crate::sync::request::header_and_stream::decode_zstd_body_stream_for_client;
++use crate::sync::request::header_and_stream::encode_zstd_body;
+ use crate::sync::request::header_and_stream::encode_zstd_body_stream;
++use crate::sync::http_client::transport::http_transport;
++use crate::sync::http_client::transport::TransportFn;
++use crate::sync::http_client::transport::TransportRequest;
++use crate::sync::http_client::transport::TransportStatus;
+ use crate::sync::response::ORIGINAL_SIZE;
+ 
+ /// Serves two purposes:
+@@ -125,6 +130,11 @@ impl IoMonitor {
+     where
+         W: AsyncWrite + Unpin,
+     {
++        if let Some(transport) = http_transport() {
++            return self
++                .host_transport_request(transport, request, request_body, writer)
++                .await;
++        }
+         let request_total = request_body.len() as u32;
+         let request_body_stream = encode_zstd_body_stream(self.wrap_stream(
+             true,
+@@ -178,6 +188,94 @@ impl IoMonitor {
+     }
+ }
+ 
++impl IoMonitor {
++    /// [Self::zstd_request_into_with_timeout] over a host-provided transport.
++    /// The bodies are buffered whole; the transport enforces its own timeout.
++    async fn host_transport_request<W>(
++        &self,
++        transport: &'static TransportFn,
++        request: RequestBuilder,
++        request_body: Vec<u8>,
++        writer: &mut W,
++    ) -> HttpResult<()>
++    where
++        W: AsyncWrite + Unpin,
++    {
++        let request = request
++            .header(CONTENT_TYPE, "application/octet-stream")
++            .build()?;
++        let url = request.url().to_string();
++        let headers = request
++            .headers()
++            .iter()
++            .filter_map(|(k, v)| {
++                v.to_str()
++                    .ok()
++                    .map(|v| (k.as_str().to_string(), v.to_string()))
++            })
++            .collect();
++        let request_total = request_body.len() as u32;
++        let body = encode_zstd_body(request_body)
++            .try_fold(Vec::new(), |mut acc, chunk| async move {
++                acc.extend_from_slice(&chunk);
++                Ok(acc)
++            })
++            .await?;
++        {
++            let mut inner = self.0.lock().unwrap();
++            inner.last_activity = Instant::now();
++            inner.total_bytes_to_send += request_total;
++            inner.bytes_sent += request_total;
++        }
++        let response = tokio::task::spawn_blocking(move || {
++            transport(TransportRequest { url, headers, body })
++        })
++        .await
++        .or_http_err(StatusCode::SEE_OTHER, "host transport task")?
++        .map_err(|err| HttpError {
++            code: StatusCode::SEE_OTHER,
++            context: "host transport".into(),
++            source: Some(Box::new(err) as _),
++        })?;
++        let header = |name: &str| {
++            response
++                .headers
++                .iter()
++                .find(|(k, _)| k.eq_ignore_ascii_case(name))
++                .map(|(_, v)| v.clone())
++        };
++        let status = StatusCode::from_u16(response.status).unwrap_or(StatusCode::BAD_GATEWAY);
++        if status == StatusCode::PERMANENT_REDIRECT {
++            let location = header(LOCATION.as_str()).or_bad_request("missing location header")?;
++            None.or_permanent_redirect(location)?;
++        }
++        if !status.is_success() {
++            return Err(HttpError {
++                code: status,
++                context: "host transport status".into(),
++                source: Some(Box::new(TransportStatus(response.status)) as _),
++            });
++        }
++        let response_total = header(ORIGINAL_SIZE.as_str())
++            .and_then(|v| v.parse::<u32>().ok())
++            .or_bad_request("missing original size")?;
++        let body = futures::stream::iter(vec![Ok::<_, std::io::Error>(Bytes::from(response.body))]);
++        let response_stream =
++            self.wrap_stream(false, response_total, decode_zstd_body_stream_for_client(body));
++        let mut reader = StreamReader::new(response_stream.map_err(|e| {
++            std::io::Error::new(ErrorKind::ConnectionAborted, format!("{e}"))
++        }));
++        tokio::io::copy(&mut reader, writer)
++            .await
++            .or_http_err(StatusCode::SEE_OTHER, "reading stream")?;
++        writer
++            .flush()
++            .await
++            .or_http_err(StatusCode::SEE_OTHER, "flushing stream")?;
++        Ok(())
++    }
++}
++
+ /// Reqwest can't retry a redirected request as the body has been consumed, so
+ /// we need to bubble it up to the sync driver to retry.
+ fn map_redirect_to_error(resp: &Response) -> HttpResult<()> {
+diff --git a/rslib/src/sync/http_client/mod.rs b/rslib/src/sync/http_client/mod.rs
+index be20bc19a..85988f07e 100644
+--- a/rslib/src/sync/http_client/mod.rs
++++ b/rslib/src/sync/http_client/mod.rs
+@@ -4,6 +4,7 @@
+ pub(crate) mod full_sync;
+ pub(crate) mod io_monitor;
+ mod protocol;
++pub mod transport;
+ 
+ use std::time::Duration;
+ 
+diff --git a/rslib/src/sync/http_client/transport.rs b/rslib/src/sync/http_client/transport.rs
+new file mode 100644
+index 000000000..74a0205ae
+--- /dev/null
++++ b/rslib/src/sync/http_client/transport.rs
+@@ -0,0 +1,68 @@
++// Copyright: Anki Software, LLC and contributors
++// License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html
++
++//! Optional host-provided HTTP transport (Amgi patch).
++//!
++//! watchOS refuses the BSD sockets reqwest connects with, except in audio
++//! streaming apps, so a watch host registers a transport backed by
++//! URLSession. When one is set, every sync request goes through it instead of
++//! reqwest; when none is set, nothing changes.
++
++use std::error::Error;
++use std::fmt::Display;
++use std::fmt::Formatter;
++use std::sync::OnceLock;
++
++pub struct TransportRequest {
++    pub url: String,
++    pub headers: Vec<(String, String)>,
++    pub body: Vec<u8>,
++}
++
++pub struct TransportResponse {
++    pub status: u16,
++    pub headers: Vec<(String, String)>,
++    pub body: Vec<u8>,
++}
++
++/// A request that never got a response.
++#[derive(Debug)]
++pub struct TransportError {
++    pub message: String,
++    pub offline: bool,
++    pub timed_out: bool,
++}
++
++impl Display for TransportError {
++    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
++        f.write_str(&self.message)
++    }
++}
++
++impl Error for TransportError {}
++
++/// A response whose status was not a success.
++#[derive(Debug)]
++pub struct TransportStatus(pub u16);
++
++impl Display for TransportStatus {
++    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
++        write!(f, "HTTP status {}", self.0)
++    }
++}
++
++impl Error for TransportStatus {}
++
++pub type TransportFn =
++    dyn Fn(TransportRequest) -> Result<TransportResponse, TransportError> + Send + Sync;
++
++static TRANSPORT: OnceLock<Box<TransportFn>> = OnceLock::new();
++
++/// Registers the process-wide transport. Returns false if one is already set.
++pub fn set_http_transport(transport: Box<TransportFn>) -> bool {
++    TRANSPORT.set(transport).is_ok()
++}
++
++pub(crate) fn http_transport() -> Option<&'static TransportFn> {
++    TRANSPORT.get().map(|t| t.as_ref())
++}

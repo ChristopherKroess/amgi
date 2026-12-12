@@ -47,6 +47,9 @@ public final class AnkiBackend: Sendable {
                 "open_backend us=\((DispatchTime.now().uptimeNanoseconds - t0) / 1000, privacy: .public)"
             )
         }
+        #if os(watchOS)
+        HostHTTPTransport.install()
+        #endif
         var initMsg = Anki_Backend_BackendInit()
         initMsg.preferredLangs = preferredLangs
         initMsg.server = false

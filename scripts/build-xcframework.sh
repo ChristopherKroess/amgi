@@ -30,6 +30,13 @@ git -C "$ROOT_DIR/anki-upstream" apply --reverse --check "$PATCH" 2>/dev/null \
     || git -C "$ROOT_DIR/anki-upstream" apply "$PATCH"
 export AMGI_EN_ONLY=1
 
+# watchOS forbids the BSD sockets reqwest uses (outside audio apps), so the
+# watch routes sync over URLSession. This patch lets the host register an HTTP
+# transport that every sync request goes through; without one nothing changes.
+PATCH="$SCRIPT_DIR/patches/anki-host-http-transport.patch"
+git -C "$ROOT_DIR/anki-upstream" apply --reverse --check "$PATCH" 2>/dev/null \
+    || git -C "$ROOT_DIR/anki-upstream" apply "$PATCH"
+
 export IPHONEOS_DEPLOYMENT_TARGET="17.0"
 export WATCHOS_DEPLOYMENT_TARGET="11.0"
 

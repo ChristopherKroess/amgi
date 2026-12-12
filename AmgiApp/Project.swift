@@ -10,6 +10,27 @@ let cxxSettings: SettingsDictionary = [
     "OTHER_SWIFT_FLAGS": "$(inherited) -cxx-interoperability-mode=default",
 ]
 
+// Device signing is opt-in so the default build stays simulator-only and
+// team-free. To sign for a device under your own team:
+//   TUIST_AMGI_TEAM=<team id> TUIST_AMGI_BUNDLE_PREFIX=com.amgiapp.<you> \
+//     tuist generate --path AmgiApp --no-open
+// adding TUIST_AMGI_PERSONAL_TEAM=1 for a free Apple ID team.
+// Keep the prefix under com.amgiapp: the App Group becomes group.<prefix>,
+// and AppGroup.resolve only accepts groups derived from group.com.amgiapp.
+let team = Environment.amgiTeam.getString(default: "")
+let bundlePrefix = Environment.amgiBundlePrefix.getString(default: "com.amgiapp")
+// A free Personal Team can't sign the Enhanced Security (hardened-process)
+// entitlements; TUIST_AMGI_PERSONAL_TEAM=1 signs with the App Group alone.
+let personalTeam = Environment.amgiPersonalTeam.getBoolean(default: false)
+let signing: SettingsDictionary = {
+    var settings: SettingsDictionary = ["AMGI_APP_GROUP": .string("group.\(bundlePrefix)")]
+    if !team.isEmpty {
+        settings["DEVELOPMENT_TEAM"] = .string(team)
+        settings["CODE_SIGN_STYLE"] = "Automatic"
+    }
+    return settings
+}()
+
 let project = Project(
     name: "AmgiApp",
     options: .options(
@@ -22,27 +43,27 @@ let project = Project(
             name: "AmgiApp",
             destinations: .iOS,
             product: .app,
-            bundleId: "com.amgiapp.AmgiApp",
+            bundleId: "\(bundlePrefix).AmgiApp",
             deploymentTargets: .iOS("18.0"),
             infoPlist: .file(path: "Info.plist"),
             sources: [.glob("Sources/**", excluding: ["Sources/Widgets/**", "Sources/Watch/**"])],
             resources: [
                 "Resources/Assets.xcassets",
-                "Resources/AppIcons/**",
                 .folderReference(path: "Resources/mathjax"),
                 .folderReference(path: "Resources/Review"),
                 .folderReference(path: "Resources/Fonts"),
                 .folderReference(path: "Resources/EPUBReader"),
             ],
-            entitlements: .file(path: "AmgiApp.entitlements"),
+            entitlements: .file(path: personalTeam ? "AmgiApp.personal.entitlements" : "AmgiApp.entitlements"),
             dependencies: [
                 .project(target: "RootFeature", path: .relativeToRoot("AmgiFeatures")),
                 .project(target: "IntentsFeature", path: .relativeToRoot("AmgiFeatures")),
                 .sdk(name: "WidgetKit", type: .framework),
                 .target(name: "AmgiWidget"),
             ],
-            settings: .settings(base: cxxSettings.merging([
-                "ASSETCATALOG_COMPILER_APPICON_NAME": "Dojang",
+            settings: .settings(base: cxxSettings.merging(signing) { _, value in value }.merging([
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "Ankiple",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
                 "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]": "Handwritten DeepTeal Midnight Celadon Persimmon",
             ]) { _, value in value })
         ),
@@ -50,7 +71,7 @@ let project = Project(
             name: "AmgiWidget",
             destinations: .iOS,
             product: .appExtension,
-            bundleId: "com.amgiapp.AmgiApp.widget",
+            bundleId: "\(bundlePrefix).AmgiApp.widget",
             deploymentTargets: .iOS("18.0"),
             infoPlist: .file(path: "Sources/Widgets/Info.plist"),
             sources: ["Sources/Widgets/**"],
@@ -59,20 +80,22 @@ let project = Project(
                 .project(target: "WidgetFeature", path: .relativeToRoot("AmgiFeatures")),
                 .sdk(name: "WidgetKit", type: .framework),
                 .sdk(name: "SwiftUI", type: .framework),
-            ]
+            ],
+            settings: .settings(base: signing)
         ),
         .target(
             name: "AmgiWatchApp",
             destinations: [.appleWatch],
             product: .app,
-            bundleId: "com.amgiapp.AmgiApp.watch",
+            bundleId: "\(bundlePrefix).AmgiApp.watch",
             deploymentTargets: .watchOS("11.0"),
             infoPlist: .extendingDefault(with: [
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
-                "WKCompanionAppBundleIdentifier": "com.amgiapp.AmgiApp",
+                "WKCompanionAppBundleIdentifier": "\(bundlePrefix).AmgiApp",
             ]),
             sources: ["Sources/Watch/**"],
+            resources: ["Sources/WatchResources/**"],
             dependencies: [
                 .project(target: "AnkiKit", path: .relativeToRoot(".")),
                 .project(target: "Theme", path: .relativeToRoot("AmgiUI")),
@@ -89,10 +112,11 @@ let project = Project(
                 .external(name: "SwiftNavigation"),
                 .external(name: "Sharing"),
             ],
-            settings: .settings(base: [
+            settings: .settings(base: signing.merging([
                 "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
                 "SKIP_INSTALL": "YES",
-            ])
+            ]) { _, value in value })
         ),
         .target(
             name: "AmgiAppTests",

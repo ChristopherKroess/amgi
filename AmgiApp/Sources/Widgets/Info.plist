@@ -4,7 +4,7 @@
 <dict>
     <key>ALTAppGroups</key>
     <array>
-        <string>group.com.amgiapp</string>
+        <string>$(AMGI_APP_GROUP)</string>
     </array>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>

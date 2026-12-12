@@ -35,6 +35,7 @@ struct ReviewSettingsView: View {
         SettingsPage {
             cardDisplaySection
             answerButtonsSection
+            controlsSection
             audioSection
         }
         .navigationTitle("Review")
@@ -89,6 +90,21 @@ struct ReviewSettingsView: View {
                     tone: .info,
                     isOn: Binding($showNextReviewTime)
                 )
+            }
+        }
+    }
+
+    private var controlsSection: some View {
+        Group {
+            SettingsSectionHeader(title: "Controls")
+            SettingsGroup {
+                SettingsRowLink(
+                    title: "Gestures & Controllers",
+                    systemImage: "hand.draw",
+                    tone: .link
+                ) {
+                    ReviewInputSettingsView()
+                }
             }
         }
     }

@@ -944,3 +944,73 @@ private func stubReviewClients(
 }
 
 private struct NoNotetype: Error {}
+
+// MARK: - Reviewer inputs (#35, #94)
+
+/// Bound gestures and controller buttons all run through `perform(_:)`, so its
+/// guards are what keep a stray input from grading the wrong card.
+@MainActor
+@Suite struct ReviewInputDispatchTests {
+    private func pollUntil(
+        timeout: Duration = .milliseconds(2000),
+        _ condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !condition() {
+            if ContinuousClock.now >= deadline { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test func nothingRunsWithoutACard() {
+        let s = ReviewSession(deckId: DeckID(1))
+        for action in ReviewInputAction.allCases {
+            #expect(!s.perform(action), "\(action) ran with no card on screen")
+        }
+    }
+
+    @Test func gradesWaitForTheAnswerAndShowAnswerWaitsForTheQuestion() async throws {
+        let c1 = stubCard(1, note: 100)
+        let c2 = stubCard(2, note: 101)
+        let gathers = Tally()
+        try await withDependencies { deps in
+            stubReviewClients(&deps, gathers: gathers) { gather in
+                gather == 1 ? stubQueue([c1, c2], new: 2) : stubQueue([c2], new: 1)
+            }
+        } operation: {
+            let s = ReviewSession(deckId: DeckID(1))
+            s.start()
+            try await pollUntil { s.currentCardId != nil && !s.isAdvancing }
+
+            #expect(s.inputSide == .question)
+            #expect(!s.perform(.good), "a grade on the question side is ignored")
+            #expect(s.sessionStats.reviewed == 0)
+
+            #expect(s.perform(.showAnswer))
+            #expect(s.inputSide == .answer)
+            #expect(!s.perform(.showAnswer), "already revealed")
+
+            #expect(s.perform(.good))
+            #expect(!s.perform(.easy), "a second grade mid-transition cannot rate the next card")
+            try await pollUntil { !s.isAdvancing }
+            #expect(s.sessionStats.reviewed == 1)
+            #expect(s.currentCardId == CardID(2))
+            #expect(s.inputSide == .question)
+        }
+    }
+
+    @Test func noneNeverRuns() async throws {
+        let c1 = stubCard(1, note: 100)
+        let gathers = Tally()
+        try await withDependencies { deps in
+            stubReviewClients(&deps, gathers: gathers) { _ in stubQueue([c1], new: 1) }
+        } operation: {
+            let s = ReviewSession(deckId: DeckID(1))
+            s.start()
+            try await pollUntil { s.currentCardId != nil && !s.isAdvancing }
+            #expect(!s.perform(.none))
+            #expect(!s.perform(.undo), "nothing to undo yet")
+            #expect(s.perform(.replayAudio))
+        }
+    }
+}

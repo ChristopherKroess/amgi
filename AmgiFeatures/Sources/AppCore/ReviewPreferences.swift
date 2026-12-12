@@ -35,6 +35,8 @@ public enum ReviewPreferences {
         public static let autoMatchCardBackground = "review_pref_auto_match_card_background"
         /// AnkiMobile-style scratchpad drawn over the card.
         public static let whiteboardEnabled = "review_pref_whiteboard_enabled"
+        /// Swipe and game-controller bindings, as `ReviewInputBindings` JSON.
+        public static let inputBindings = "review_pref_input_bindings"
     }
 }
 

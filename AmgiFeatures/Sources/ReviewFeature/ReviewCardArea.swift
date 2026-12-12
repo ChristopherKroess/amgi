@@ -43,8 +43,14 @@ struct ReviewCardArea: View {
     private var dictionaryScanLength: Int = 16
     @Shared(.appStorage(ReviewPreferences.Keys.whiteboardEnabled))
     private var whiteboardEnabled = false
+    @Shared(.appStorage(ReviewPreferences.Keys.inputBindings))
+    private var inputBindings = ReviewInputBindings.defaults
     @State private var showRenderModeSheet = false
     @State private var nativeAudioPlayer = NativeCardAudioPlayer()
+    @State private var inputRouter = ReviewInputRouter()
+    #if canImport(GameController)
+    @State private var gamepad = ReviewGamepadMonitor()
+    #endif
 
     private var mediaFolder: URL? { session.mediaFolder }
 
@@ -129,6 +135,29 @@ struct ReviewCardArea: View {
             }
         }
         .animation(AmgiMotion.quick, value: session.showAnswer)
+        .onAppear { syncInputRouter() }
+        .onChange(of: inputsActive) { _, _ in syncInputRouter() }
+        .onChange(of: inputBindings) { _, _ in syncInputRouter() }
+        #if canImport(GameController)
+        .onAppear {
+            let router = inputRouter
+            gamepad.onPress = { router.handle($0) }
+            gamepad.start()
+        }
+        .onDisappear { gamepad.stop() }
+        #endif
+    }
+
+    /// Swipes and controller presses are live only while nothing covers the
+    /// card — no sheet, menu confirmation or render-mode picker.
+    private var inputsActive: Bool {
+        shortcutsEnabled && !showRenderModeSheet
+    }
+
+    private func syncInputRouter() {
+        inputRouter.session = session
+        inputRouter.bindings = inputBindings
+        inputRouter.isEnabled = inputsActive
     }
 
     private var isNativeMode: Bool {
@@ -188,6 +217,9 @@ struct ReviewCardArea: View {
                 isAnswerSide: isBack,
                 mediaFolder: mediaFolder
             )
+            // The native card scrolls vertically, so only sideways flicks are
+            // free to be swipes here.
+            .simultaneousGesture(horizontalSwipe)
         case .html:
             VStack(spacing: 0) {
                 CardWebView(
@@ -211,12 +243,23 @@ struct ReviewCardArea: View {
                     onLookupRequested: tapLookup && !session.requiresTypedAnswerInput ? { text, _, _ in
                         if let text, !text.isEmpty { lookupQuery = text }
                     } : nil,
-                    onShowAnswerRequested: { session.revealAnswer() }
+                    onShowAnswerRequested: { session.revealAnswer() },
+                    onSwipe: { [inputRouter] direction in inputRouter.handle(direction) }
                 )
             }
         }
     }
 
+
+    private var horizontalSwipe: some Gesture {
+        DragGesture(minimumDistance: 30)
+            .onEnded { [inputRouter] value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard abs(dx) >= 60, abs(dx) > abs(dy) * 1.8 else { return }
+                inputRouter.handle(dx < 0 ? ReviewSwipeDirection.left : .right)
+            }
+    }
 
     private func playNativeAudio() {
         guard case .native(let front, let back) = session.resolvedMode else { return }

@@ -14,6 +14,7 @@ import AVFoundation
 import UIKit
 import SafariServices
 import AmgiCardWeb
+import ReviewCore
 
 private final class TTSUtterance: AVSpeechUtterance {
     var token = 0
@@ -51,6 +52,7 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     private let onCardBackgroundColorChange: ((Color, Bool) -> Void)?
     private let onLookupRequested: ((String?, String?, CGPoint) -> Void)?
     private let onShowAnswerRequested: (() -> Void)?
+    private let onSwipe: ((ReviewSwipeDirection) -> Void)?
 
     // MARK: Private state
 
@@ -66,12 +68,14 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
         onAudioStateChange: ((Bool) -> Void)? = nil,
         onCardBackgroundColorChange: ((Color, Bool) -> Void)? = nil,
         onLookupRequested: ((String?, String?, CGPoint) -> Void)? = nil,
-        onShowAnswerRequested: (() -> Void)? = nil
+        onShowAnswerRequested: (() -> Void)? = nil,
+        onSwipe: ((ReviewSwipeDirection) -> Void)? = nil
     ) {
         self.onAudioStateChange = onAudioStateChange
         self.onCardBackgroundColorChange = onCardBackgroundColorChange
         self.onLookupRequested = onLookupRequested
         self.onShowAnswerRequested = onShowAnswerRequested
+        self.onSwipe = onSwipe
         super.init()
         speechSynthesizer.delegate = self
     }
@@ -81,6 +85,13 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "amgiShowAnswer" {
             onShowAnswerRequested?()
+            return
+        }
+
+        if message.name == "amgiSwipe" {
+            if let raw = message.body as? String, let direction = ReviewSwipeDirection(rawValue: raw) {
+                onSwipe?(direction)
+            }
             return
         }
 

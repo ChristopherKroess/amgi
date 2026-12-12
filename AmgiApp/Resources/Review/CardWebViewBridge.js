@@ -202,6 +202,81 @@ document.addEventListener('click', function(event) {
     try { window.webkit.messageHandlers.amgiLookupText.postMessage(payload); } catch(e) {}
 }, false);
 
+// ===== Swipe (→ amgiSwipe) =====
+// Reports a deliberate one-finger flick as left/right/up/down; the app decides
+// what, if anything, it does (#35). Listeners are passive and never cancel the
+// touch, so the card's own scrolling, selection and controls are untouched,
+// and a gesture is dropped whenever the card had a better claim to it.
+(function() {
+    var MIN_DISTANCE = 60;      // px the finger must travel
+    var DOMINANCE = 1.8;        // main axis must beat the cross axis by this
+    var MAX_DURATION = 600;     // ms — slower is a drag or a read, not a flick
+    var INTERACTIVE = 'a, button, input, textarea, select, option, label, summary, audio, video, canvas, [contenteditable], [onclick], .replay-button, .replay-btn, .sound-btn, #image-occlusion-canvas';
+    var start = null;
+
+    function scrollsHorizontally(node) {
+        for (var el = node; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
+            if (el.scrollWidth > el.clientWidth + 1) {
+                var overflow = window.getComputedStyle(el).overflowX;
+                if (overflow === 'auto' || overflow === 'scroll') return true;
+            }
+        }
+        return false;
+    }
+
+    document.addEventListener('touchstart', function(event) {
+        start = null;
+        if (event.touches.length !== 1) return;
+        var target = event.target;
+        if (target && target.closest && target.closest(INTERACTIVE)) return;
+        var touch = event.touches[0];
+        start = {
+            x: touch.clientX, y: touch.clientY, time: Date.now(),
+            target: target, scrollX: window.scrollX, scrollY: window.scrollY
+        };
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function(event) {
+        if (event.touches.length !== 1) start = null;
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function() { start = null; }, { passive: true });
+
+    document.addEventListener('touchend', function(event) {
+        var begin = start;
+        start = null;
+        if (!begin || event.changedTouches.length !== 1) return;
+        if (Date.now() - begin.time > MAX_DURATION) return;
+        var selection = window.getSelection();
+        if (selection && selection.toString().length > 0) return;
+        // The page moved under the finger: that was a scroll, not a swipe.
+        if (window.scrollX !== begin.scrollX || window.scrollY !== begin.scrollY) return;
+
+        var touch = event.changedTouches[0];
+        var dx = touch.clientX - begin.x;
+        var dy = touch.clientY - begin.y;
+        var direction = null;
+        if (Math.abs(dx) >= MIN_DISTANCE && Math.abs(dx) > Math.abs(dy) * DOMINANCE) {
+            if (scrollsHorizontally(begin.target)) return;
+            direction = dx < 0 ? 'left' : 'right';
+        } else if (Math.abs(dy) >= MIN_DISTANCE && Math.abs(dy) > Math.abs(dx) * DOMINANCE) {
+            var root = document.scrollingElement || document.documentElement;
+            var canScroll = root.scrollHeight > window.innerHeight + 1;
+            // On a card that scrolls, only an edge where it cannot scroll further
+            // is free for a swipe.
+            if (canScroll) {
+                var atTop = window.scrollY <= 0;
+                var atBottom = window.scrollY + window.innerHeight >= root.scrollHeight - 1;
+                if (dy > 0 && !atTop) return;
+                if (dy < 0 && !atBottom) return;
+            }
+            direction = dy < 0 ? 'up' : 'down';
+        }
+        if (!direction) return;
+        try { window.webkit.messageHandlers.amgiSwipe.postMessage(direction); } catch(e) {}
+    }, { passive: true });
+})();
+
 function amgiSetCardCSS(cssText) {
     var style = document.getElementById('amgi-card-css');
     if (!style) return;

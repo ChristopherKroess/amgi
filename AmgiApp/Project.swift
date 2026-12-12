@@ -94,6 +94,10 @@ let project = Project(
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
                 "WKCompanionAppBundleIdentifier": "\(bundlePrefix).AmgiApp",
                 "CFBundleDisplayName": "Ankiple",
+                // A SwiftUI watch app; the installer refuses one without it.
+                "WKApplication": true,
+                // The iPhone app does not embed it, so it installs on its own.
+                "WKRunsIndependentlyOfCompanionApp": true,
             ]),
             sources: ["Sources/Watch/**"],
             resources: ["Sources/WatchResources/**"],
@@ -119,6 +123,9 @@ let project = Project(
                 // The engine ships an arm64 watchOS slice only (see
                 // scripts/build-xcframework.sh): Series 9 / Ultra 2 and later.
                 "ARCHS[sdk=watchos*]": "arm64",
+                // The device slice is a static archive; these are what the
+                // simulator's dylib links dynamically.
+                "OTHER_LDFLAGS[sdk=watchos*]": "$(inherited) -framework CoreFoundation -liconv",
                 "SKIP_INSTALL": "YES",
             ]) { _, value in value })
         ),

@@ -72,21 +72,26 @@ cargo "+$NIGHTLY" build --locked \
     --target aarch64-apple-watchos-sim \
     --release
 
-echo "==> Building for watchOS device (aarch64-apple-watchos, build-std)..."
+echo "==> Building for watchOS device (aarch64-apple-watchos, build-std, static)..."
 # 64-bit arm64 only: Apple Watch Series 9 / Ultra 2 and later. Older watches
 # run the ILP32 arm64_32 ABI, which would need its own slice lipo'd in here;
 # the watch target builds ARCHS=arm64 to match.
-cargo "+$NIGHTLY" build --locked \
+# Rust's aarch64-apple-watchos target cannot produce a cdylib, so this slice is
+# a *static* framework. The dynamic-framework requirement above is for SwiftUI
+# previews, which never run on a device. The watch target links the system
+# libraries the static archive needs (CoreFoundation, libiconv).
+cargo "+$NIGHTLY" rustc --locked \
     -Z build-std=std,panic_abort \
     --manifest-path "$BRIDGE_DIR/Cargo.toml" \
     --target aarch64-apple-watchos \
-    --release
+    --release \
+    --lib --crate-type staticlib
 
 # Wrap one cdylib into AnkiRustLib.framework. $1 = rust triple, $2 = slice name,
 # $3 = CFBundleSupportedPlatforms entry, $4 = MinimumOSVersion.
 make_framework() {
-    local triple="$1" slice="$2" platform="$3" minos="$4"
-    local dylib="$BRIDGE_DIR/target/$triple/release/libanki_bridge_ios.dylib"
+    local triple="$1" slice="$2" platform="$3" minos="$4" kind="${5:-dylib}"
+    local dylib="$BRIDGE_DIR/target/$triple/release/libanki_bridge_ios.$kind"
     [ -f "$dylib" ] || { echo "ERROR: dylib not found at $dylib"; exit 1; }
 
     local fw="$STAGE_DIR/$slice/AnkiRustLib.framework"
@@ -131,7 +136,7 @@ rm -rf "$STAGE_DIR"
 make_framework aarch64-apple-ios            ios-device  iPhoneOS        "$IPHONEOS_DEPLOYMENT_TARGET"
 make_framework aarch64-apple-ios-sim        ios-sim     iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
 make_framework aarch64-apple-watchos-sim    watchos-sim WatchSimulator  "$WATCHOS_DEPLOYMENT_TARGET"
-make_framework aarch64-apple-watchos        watchos-device WatchOS      "$WATCHOS_DEPLOYMENT_TARGET"
+make_framework aarch64-apple-watchos        watchos-device WatchOS      "$WATCHOS_DEPLOYMENT_TARGET" a
 
 echo "==> Packaging XCFramework..."
 rm -rf "$OUTPUT_DIR"
@@ -165,7 +170,7 @@ restore_binary() {
 restore_binary aarch64-apple-ios         ios-arm64
 restore_binary aarch64-apple-ios-sim     ios-arm64-simulator
 restore_binary aarch64-apple-watchos-sim watchos-arm64-simulator
-restore_binary aarch64-apple-watchos     watchos-arm64
+# watchos-arm64 is a static archive: no LINKEDIT to restore or check.
 
 echo "==> Done! XCFramework at: $OUTPUT_DIR"
 echo "==> Contents:"

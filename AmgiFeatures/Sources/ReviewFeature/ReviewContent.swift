@@ -94,6 +94,7 @@ struct ReviewContent: View {
                         onDismiss()
                     } label: {
                         Image(systemName: "xmark")
+                            .foregroundStyle(palette.textPrimary)
                     }
                     .accessibilityLabel("Close")
                 }
@@ -109,7 +110,8 @@ struct ReviewContent: View {
                     Button {
                         $whiteboardEnabled.withLock { $0.toggle() }
                     } label: {
-                        Image(systemName: whiteboardEnabled ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
+                        Image(systemName: "pencil.and.scribble")
+                            .foregroundStyle(whiteboardEnabled ? palette.accent : palette.textPrimary)
                     }
                     .accessibilityLabel(whiteboardEnabled ? "Hide Whiteboard" : "Show Whiteboard")
                     .keyboardShortcut(keyboardActive ? KeyboardShortcut("w", modifiers: .command) : nil)
@@ -208,18 +210,28 @@ private struct CardChromeToolbar: ViewModifier {
     let session: ReviewSession
     let enabled: Bool
 
+    /// Match only when an HTML card has actually reported its background.
+    /// A native card never does, and forcing `.light` then (the old
+    /// fallback) drew the glass toolbar and every menu from it bright and
+    /// milky with black glyphs over a dark app.
+    private var matching: Bool {
+        guard enabled, session.cardChromeColor != .clear else { return false }
+        if case .native = session.resolvedMode { return false }
+        return true
+    }
+
     func body(content: Content) -> some View {
         content
             .toolbarBackground(
-                enabled ? session.cardChromeColor : Color.clear,
+                matching ? session.cardChromeColor : Color.clear,
                 for: .navigationBar
             )
             .toolbarBackground(
-                enabled ? .visible : .automatic,
+                matching ? .visible : .automatic,
                 for: .navigationBar
             )
             .toolbarColorScheme(
-                enabled && session.cardChromeIsDark ? .dark : .light,
+                matching ? (session.cardChromeIsDark ? .dark : .light) : nil,
                 for: .navigationBar
             )
     }
@@ -446,10 +458,10 @@ private struct CardActionsMenu: View {
                 )
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: cardActions.currentFlag == 0 ? "ellipsis" : "flag.fill")
                 .foregroundStyle(
                     cardActions.currentFlag == 0
-                        ? palette.accent
+                        ? palette.textPrimary
                         : CardFlag.color(cardActions.currentFlag)
                 )
         }

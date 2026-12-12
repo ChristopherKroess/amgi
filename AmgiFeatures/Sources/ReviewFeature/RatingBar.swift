@@ -98,16 +98,15 @@ struct RatingBar: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(palette.surface)
-            .overlay(alignment: .top) {
-                color
-                    .frame(height: 3)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous)
-                    .strokeBorder(palette.separator, lineWidth: 1)
-            }
+            .contentShape(RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
+            // Glass tinted with the rating's colour: the colour still says
+            // which button is which, without the old opaque tile and stripe.
+            .amgiMaterial(
+                .regular,
+                in: RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous),
+                interactive: true,
+                tint: color.opacity(0.28)
+            )
         }
         .buttonStyle(.pressScale)
         .disabled(isDisabled)

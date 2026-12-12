@@ -100,4 +100,46 @@ import Testing
         let content = NativeCardContent.parse(html: "<span style=\"x\">word</span>")
         #expect(texts(content) == ["word"])
     }
+
+    // MARK: - Answer separation
+
+    @Test func answerMarkerSplitsBackIntoQuestionAndAnswer() {
+        let back = NativeCardContent.parse(
+            html: "<div class=m>Module 1</div><div>Task: predict a number</div>\n\n<hr id=answer>\n\n<b>Regression</b> (supervised)"
+        )
+        #expect(back.blocks.contains(.divider) == false)
+        let sections = back.answerSections(front: nil)
+        #expect(sections.map { $0.question.count } == 2)
+        #expect(sections.map { $0.answer.count } == 1)
+        if case .text(let answer)? = sections?.answer.first {
+            #expect(String(answer.characters) == "Regression (supervised)")
+        } else {
+            Issue.record("answer should be text")
+        }
+    }
+
+    @Test func quotedAnswerMarkerIsRecognized() {
+        let back = NativeCardContent.parse(html: "q<hr id=\"answer\" class=x>a")
+        #expect(back.answerStart == 1)
+        #expect(texts(back) == ["q", "a"])
+    }
+
+    @Test func plainDividerAfterFrontSideIsTheFallbackSplit() {
+        let front = NativeCardContent.parse(html: "cat")
+        let back = NativeCardContent.parse(html: "cat<hr>a small feline")
+        let sections = back.answerSections(front: front)
+        #expect(sections?.question == front.blocks)
+        #expect(sections.map { $0.answer.count } == 1)
+    }
+
+    @Test func backWithoutQuestionPartHasNoSections() {
+        let front = NativeCardContent.parse(html: "cat")
+        let back = NativeCardContent.parse(html: "a small feline")
+        #expect(back.answerSections(front: front) == nil)
+    }
+
+    @Test func styleAndScriptBodiesAreDropped() {
+        let content = NativeCardContent.parse(html: "<style>.card { color: red }</style>word<script>var x = 1</script>")
+        #expect(texts(content) == ["word"])
+    }
 }

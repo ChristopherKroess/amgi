@@ -46,6 +46,14 @@ struct ReviewSettingsView: View {
         Group {
             SettingsSectionHeader(title: "Card Display")
             SettingsGroup {
+                SettingsRowLink(
+                    title: "Card Text",
+                    systemImage: "textformat",
+                    tone: .accent
+                ) {
+                    CardTextSettingsView()
+                }
+                SettingsSeparator()
                 SettingsToggleRow(
                     title: "Match toolbar to card background",
                     systemImage: "paintbrush",
@@ -99,7 +107,7 @@ struct ReviewSettingsView: View {
             SettingsSectionHeader(title: "Controls")
             SettingsGroup {
                 SettingsRowLink(
-                    title: "Gestures & Controllers",
+                    title: ReviewInputBindings.swipesEnabled ? "Gestures & Controllers" : "Game Controller",
                     systemImage: "hand.draw",
                     tone: .link
                 ) {

@@ -20,20 +20,48 @@ public struct NativeCardContent: Sendable, Equatable {
 
     public let blocks: [Block]
     public let audioFiles: [String]
+    /// Index in `blocks` where the answer starts: the position of Anki's
+    /// `<hr id=answer>` separator, which itself is not kept as a block.
+    /// Nil on a front side and on backs whose template has no such marker.
+    public let answerStart: Int?
 
-    public init(blocks: [Block], audioFiles: [String]) {
+    public init(blocks: [Block], audioFiles: [String], answerStart: Int? = nil) {
         self.blocks = blocks
         self.audioFiles = audioFiles
+        self.answerStart = answerStart
+    }
+
+    /// The back side split into the question part (Anki's `{{FrontSide}}`)
+    /// and the answer part, so each can sit in its own card. Uses the
+    /// `<hr id=answer>` marker when there is one; otherwise, when the back
+    /// starts with the front's blocks, splits right after them (dropping one
+    /// plain divider there). Nil when there is no answer part to separate.
+    public func answerSections(front: NativeCardContent?) -> (question: [Block], answer: [Block])? {
+        if let answerStart {
+            let answer = Array(blocks[answerStart...])
+            guard !answer.isEmpty else { return nil }
+            return (Array(blocks[..<answerStart]), answer)
+        }
+        guard let front, !front.blocks.isEmpty, blocks.count > front.blocks.count,
+              Array(blocks.prefix(front.blocks.count)) == front.blocks
+        else { return nil }
+        var answer = Array(blocks.dropFirst(front.blocks.count))
+        if answer.first == .divider { answer.removeFirst() }
+        guard !answer.isEmpty else { return nil }
+        return (front.blocks, answer)
     }
 
     public static func parse(html: String) -> NativeCardContent {
         var audioFiles: [String] = []
-        let withoutSound = soundRegex.replacing(in: html) { match in
+        let range = NSRange(html.startIndex..., in: html)
+        let visible = invisibleBlockRegex.stringByReplacingMatches(in: html, range: range, withTemplate: "")
+        let withoutSound = soundRegex.replacing(in: visible) { match in
             audioFiles.append(match)
             return ""
         }
 
         var blocks: [Block] = []
+        var answerStart: Int?
         let ns = withoutSound as NSString
         var cursor = 0
 
@@ -51,7 +79,11 @@ public struct NativeCardContent: Sendable, Equatable {
             let rawTag = ns.substring(with: match.range)
             let tag = rawTag.lowercased()
             if tag.hasPrefix("<hr") {
-                blocks.append(.divider)
+                if answerStart == nil, isAnswerMarker(tag) {
+                    answerStart = blocks.count
+                } else {
+                    blocks.append(.divider)
+                }
             } else if tag.hasPrefix("<img") {
                 if let src = imageSource(in: rawTag) {
                     blocks.append(.image(filename: src))
@@ -61,16 +93,28 @@ public struct NativeCardContent: Sendable, Equatable {
         }
         flushText(upTo: ns.length)
 
-        return NativeCardContent(blocks: blocks, audioFiles: audioFiles)
+        return NativeCardContent(blocks: blocks, audioFiles: audioFiles, answerStart: answerStart)
+    }
+
+    /// Anki's standard back template separates the sides with `<hr id=answer>`
+    /// (quoted or not), which is also where it scrolls the answer into view.
+    private static func isAnswerMarker(_ tag: String) -> Bool {
+        tag.range(of: #"\bid\s*=\s*["']?answer\b"#, options: .regularExpression) != nil
     }
 
     // MARK: - Regexes
 
     private static let soundRegex = try! NSRegularExpression(pattern: #"\[sound:([^\]]+)\]"#)
 
+    /// `<style>` and `<script>` bodies are never visible text.
+    private static let invisibleBlockRegex = try! NSRegularExpression(
+        pattern: #"<(style|script)\b[^>]*>.*?</\1>"#,
+        options: [.caseInsensitive, .dotMatchesLineSeparators]
+    )
+
     /// Block boundaries: standalone blocks (`<hr>`, `<img>`) and separators.
     private static let boundaryRegex = try! NSRegularExpression(
-        pattern: #"<hr\s*/?>|<img\b[^>]*>|<br\s*/?>|</div>|</p>|</center>"#,
+        pattern: #"<hr\b[^>]*>|<img\b[^>]*>|<br\s*/?>|</div>|</p>|</center>"#,
         options: [.caseInsensitive]
     )
 

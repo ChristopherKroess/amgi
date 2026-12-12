@@ -56,12 +56,17 @@ public extension View {
     /// case because it is orthogonal to weight and has no pre-26 meaning:
     /// a `Material` has no interactive axis, so the fallback ignores it and
     /// pre-26 press feedback stays the caller's job (`.pressScale`).
+    ///
+    /// `tint` colours the surface — tinted glass on iOS 26, a wash of the
+    /// colour over the material before it. Use it for controls whose colour
+    /// carries meaning (the rating buttons), not to theme chrome.
     func amgiMaterial<S: Shape>(
         _ weight: AmgiMaterialWeight,
         in shape: S,
-        interactive: Bool = false
+        interactive: Bool = false,
+        tint: Color? = nil
     ) -> some View {
-        modifier(AmgiMaterialModifier(weight: weight, shape: shape, interactive: interactive))
+        modifier(AmgiMaterialModifier(weight: weight, shape: shape, interactive: interactive, tint: tint))
     }
 }
 
@@ -71,6 +76,7 @@ private struct AmgiMaterialModifier<S: Shape>: ViewModifier {
     let weight: AmgiMaterialWeight
     let shape: S
     let interactive: Bool
+    let tint: Color?
 
     /// The non-glass fill, type-erased so Reduce Transparency picks a *value*
     /// instead of selecting between two view structures. That setting is
@@ -96,12 +102,16 @@ private struct AmgiMaterialModifier<S: Shape>: ViewModifier {
         // `@State` — that's when this becomes the bug it looks like.
         #if os(iOS)
         if #available(iOS 26, *), !reduceTransparency {
-            content.glassEffect(.regular.interactive(interactive), in: shape)
+            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
         } else {
-            content.background(fill, in: shape)
+            content
+                .background(tint ?? .clear, in: shape)
+                .background(fill, in: shape)
         }
         #else
-        content.background(fill, in: shape)
+        content
+            .background(tint ?? .clear, in: shape)
+            .background(fill, in: shape)
         #endif
     }
 }

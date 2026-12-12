@@ -12,6 +12,7 @@ import Dependencies
 import AmgiCardWeb
 import SwiftUI
 import ReviewCore
+import Theme
 
 struct WatchReviewView: View {
     let deckId: DeckID
@@ -35,7 +36,11 @@ struct WatchReviewView: View {
             } else {
                 VStack(spacing: 0) {
                     ScrollView {
-                        CardTextView(html: currentHTML)
+                        WatchCardView(
+                            html: currentHTML,
+                            frontHTML: session.frontHTML,
+                            isAnswerSide: session.showAnswer
+                        )
                     }
                     if session.showAnswer {
                         HStack(spacing: 0) {
@@ -119,12 +124,52 @@ struct WatchReviewView: View {
     }
 }
 
-private struct CardTextView: View {
+/// The card as parsed blocks rather than one run of plain text: the first
+/// line as a heading, `<hr>`s as hairlines, and on the answer side the
+/// question and the answer in separate rounded cards.
+private struct WatchCardView: View {
     let html: String
+    let frontHTML: String
+    let isAnswerSide: Bool
+
+    @StoredCardTextStyle(fallback: .watchDefault) private var style
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
     var body: some View {
-        Text(CardText.plainText(html))
-            .font(.title3)
-            .multilineTextAlignment(.center)
+        let content = NativeCardContent.parse(html: html)
+        VStack(spacing: 6) {
+            if isAnswerSide,
+               let sections = content.answerSections(front: NativeCardContent.parse(html: frontHTML)) {
+                card(sections.question, heading: true)
+                card(sections.answer, heading: false)
+            } else {
+                card(content.blocks, heading: true)
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func card(_ blocks: [NativeCardContent.Block], heading: Bool) -> some View {
+        let headingIndex = heading && style.emphasizeFirstLine
+            ? blocks.firstIndex { if case .text = $0 { return true }; return false }
+            : nil
+        return VStack(spacing: 6) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                switch block {
+                case .text(let text):
+                    Text(text)
+                        .font(index == headingIndex ? style.headingFont(scale: textScale) : style.bodyFont(scale: textScale))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                case .divider:
+                    Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
+                case .image:
+                    EmptyView()
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 8)
+        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
     }
 }

@@ -24,6 +24,7 @@ struct ReviewInputSettingsView: View {
 
     var body: some View {
         SettingsPage {
+            if ReviewInputBindings.swipesEnabled {
             SettingsSectionHeader(title: "Swipes")
             SettingsGroup {
                 ForEach(Array(ReviewSwipeDirection.allCases.enumerated()), id: \.element) { index, direction in
@@ -40,6 +41,7 @@ struct ReviewInputSettingsView: View {
                     + "A vertical swipe on a long card only counts at its top or bottom edge. "
                     + "Cards shown with the built-in renderer take left and right swipes."
             )
+            }
 
             SettingsSectionHeader(title: "Game Controller")
             SettingsGroup {
@@ -88,7 +90,7 @@ struct ReviewInputSettingsView: View {
                 $bindings.withLock { $0 = .defaults }
             }
         } message: {
-            Text("Swipes go back to doing nothing and the controller to its standard layout.")
+            Text(ReviewInputBindings.swipesEnabled ? "Swipes go back to doing nothing and the controller to its standard layout." : "The controller goes back to its standard layout.")
         }
         #if canImport(GameController)
         .onAppear { controllerName = Self.currentControllerName() }

@@ -160,6 +160,12 @@ public struct ReviewInputBinding: Codable, Equatable, Hashable, Sendable {
 /// Inputs missing from the stored value take their default, so a build that
 /// adds an input keeps a user's existing choices for the rest.
 public struct ReviewInputBindings: Equatable, Sendable {
+    /// Swipe input on the card is paused: it fought with scrolling more than
+    /// it saved taps. Off, swipes reach no action and their settings are
+    /// hidden; the stored swipe bindings are kept for when it comes back.
+    /// The game-controller bindings are unaffected.
+    public static let swipesEnabled = false
+
     public var swipes: [ReviewSwipeDirection: ReviewInputBinding]
     public var gamepad: [ReviewGamepadButton: ReviewInputBinding]
 

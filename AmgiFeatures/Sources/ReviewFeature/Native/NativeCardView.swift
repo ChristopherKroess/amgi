@@ -9,51 +9,69 @@ import SwiftUI
 import UI
 import Theme
 import AmgiCardWeb
+import ReviewCore
 
 /// Native SwiftUI renderer for allowlist-simple cards (R11). Renders the
-/// side's parsed blocks on a radius-24 `AmgiCard` surface: the first text
-/// block is the serif headword (large on the front, reduced on the back —
-/// Anki back HTML already contains `{{FrontSide}}` plus an `<hr>` divider),
-/// remaining text blocks are body copy, `<hr>` becomes a hairline.
+/// side's parsed blocks on radius-24 `AmgiCard` surfaces. The first text block
+/// is the heading, the rest body copy, both set from the user's
+/// `CardTextStyle`. On the answer side the question part (Anki's
+/// `{{FrontSide}}`) and the answer get a card each, split at
+/// `<hr id=answer>`, instead of running together in one.
 struct NativeCardView: View {
     let content: NativeCardContent
     let isAnswerSide: Bool
+    /// The front side, for backs whose template has no `<hr id=answer>`.
+    var questionContent: NativeCardContent? = nil
     let mediaFolder: URL?
 
     @Environment(\.palette) private var palette
+    @StoredCardTextStyle(fallback: .phoneDefault) private var style
+    /// Dynamic Type factor applied on top of the chosen point sizes.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
-    @ScaledMetric(relativeTo: .largeTitle) private var headwordFront: CGFloat = 48
-    @ScaledMetric(relativeTo: .title) private var headwordBack: CGFloat = 34
-    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 20
+    private static let cardInsets = EdgeInsets(top: 32, leading: 24, bottom: 32, trailing: 24)
 
     var body: some View {
         ScrollView {
-            AmgiCard(
-                background: .surface,
-                cornerRadius: AmgiRadius.card,
-                contentInsets: EdgeInsets(top: 40, leading: 24, bottom: 40, trailing: 24)
-            ) {
-                VStack(spacing: AmgiSpacing.lg) {
-                    ForEach(Array(content.blocks.enumerated()), id: \.offset) { index, block in
-                        blockView(block, isFirst: index == firstTextIndex)
-                    }
+            VStack(spacing: AmgiSpacing.md) {
+                if isAnswerSide, let sections = content.answerSections(front: questionContent) {
+                    card(sections.question, headingIndex: headingIndex(in: sections.question))
+                    card(sections.answer, headingIndex: nil)
+                } else {
+                    card(content.blocks, headingIndex: headingIndex(in: content.blocks))
                 }
-                .frame(maxWidth: .infinity)
             }
             .padding(.horizontal)
             .padding(.top, 8)
+            .padding(.bottom, AmgiSpacing.lg)
         }
     }
 
-    private var firstTextIndex: Int? {
-        content.blocks.firstIndex {
+    private func card(_ blocks: [NativeCardContent.Block], headingIndex: Int?) -> some View {
+        AmgiCard(
+            background: .surface,
+            cornerRadius: AmgiRadius.card,
+            contentInsets: Self.cardInsets
+        ) {
+            VStack(spacing: AmgiSpacing.lg) {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                    blockView(block, isHeading: index == headingIndex)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func headingIndex(in blocks: [NativeCardContent.Block]) -> Int? {
+        guard style.emphasizeFirstLine else { return nil }
+        return blocks.firstIndex {
             if case .text = $0 { return true }
             return false
         }
     }
 
     @ViewBuilder
-    private func blockView(_ block: NativeCardContent.Block, isFirst: Bool) -> some View {
+    private func blockView(_ block: NativeCardContent.Block, isHeading: Bool) -> some View {
         switch block {
         case .text(let attributed):
             // One `Text` with ternary modifier arguments rather than an
@@ -61,12 +79,8 @@ struct NativeCardView: View {
             // scale factor, and `_ConditionalContent` would give the same
             // block two structural identities.
             Text(attributed)
-                .font(.system(
-                    size: isFirst ? (isAnswerSide ? headwordBack : headwordFront) : bodySize,
-                    weight: isFirst ? .semibold : .regular,
-                    design: .serif
-                ))
-                .minimumScaleFactor(isFirst ? 0.5 : 1)
+                .font(isHeading ? style.headingFont(scale: textScale) : style.bodyFont(scale: textScale))
+                .minimumScaleFactor(isHeading ? 0.6 : 1)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(palette.textPrimary)
         case .image(let filename):
@@ -103,7 +117,7 @@ struct NativeCardView: View {
 
 #Preview("Back") {
     NativeCardView(
-        content: .parse(html: "猫<hr>cat<br><i>The cat sat on the mat.</i>"),
+        content: .parse(html: "猫<hr id=answer>cat<br><i>The cat sat on the mat.</i>"),
         isAnswerSide: true,
         mediaFolder: nil
     )

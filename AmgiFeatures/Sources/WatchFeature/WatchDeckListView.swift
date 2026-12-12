@@ -82,6 +82,12 @@ struct WatchDeckListView: View {
                             onToggle: { toggleExpansion(item.id) }
                         )
                     }
+                    NavigationLink {
+                        WatchTextSettingsView()
+                    } label: {
+                        Label("Card Text", systemImage: "textformat.size")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .refreshable {
                     await loadDecks()

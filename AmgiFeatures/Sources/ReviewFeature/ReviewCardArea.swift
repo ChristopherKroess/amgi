@@ -126,10 +126,13 @@ struct ReviewCardArea: View {
                 } label: {
                     Text("Show Answer")
                         .amgiFont(.bodyEmphasis)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding()
+                        .contentShape(Capsule())
+                        .amgiMaterial(.regular, in: Capsule(), interactive: true, tint: palette.accent.opacity(0.55))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pressScale)
                 .keyboardShortcut(keyboardActive ? KeyboardShortcut(.space, modifiers: []) : nil)
                 .padding()
             }
@@ -215,11 +218,12 @@ struct ReviewCardArea: View {
             NativeCardView(
                 content: isBack ? back : front,
                 isAnswerSide: isBack,
+                questionContent: front,
                 mediaFolder: mediaFolder
             )
             // The native card scrolls vertically, so only sideways flicks are
-            // free to be swipes here.
-            .simultaneousGesture(horizontalSwipe)
+            // free to be swipes here. Paused with the rest of swipe input.
+            .simultaneousGesture(horizontalSwipe, isEnabled: ReviewInputBindings.swipesEnabled)
         case .html:
             VStack(spacing: 0) {
                 CardWebView(
@@ -244,7 +248,9 @@ struct ReviewCardArea: View {
                         if let text, !text.isEmpty { lookupQuery = text }
                     } : nil,
                     onShowAnswerRequested: { session.revealAnswer() },
-                    onSwipe: { [inputRouter] direction in inputRouter.handle(direction) }
+                    onSwipe: ReviewInputBindings.swipesEnabled
+                        ? { [inputRouter] direction in inputRouter.handle(direction) }
+                        : nil
                 )
             }
         }

@@ -18,7 +18,7 @@ struct AboutView: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSectionHeader(title: "Amgi")
+            SettingsSectionHeader(title: "Ankiple")
             SettingsGroup {
                 SettingsValueRow(
                     title: "Version",
@@ -64,8 +64,8 @@ struct AboutView: View {
                 }
                 .buttonStyle(.plain)
             }
-            SettingsFootnote("Amgi is free software under AGPL-3.0; the full source of every release is at github.com/antigluten/amgi. It uses the official Anki Rust backend, which remains the work of its authors.")
-            SettingsFootnote("Anki is a registered trademark of Ankitects Pty Ltd. Amgi is not affiliated with or endorsed by Ankitects.")
+            SettingsFootnote("Ankiple is free software under AGPL-3.0, based on Amgi by Vladimir Gusev (github.com/antigluten/amgi). The full source of every release is at github.com/ChristopherKroess/amgi. It uses the official Anki Rust backend, which remains the work of its authors.")
+            SettingsFootnote("Anki is a registered trademark of Ankitects Pty Ltd. Ankiple is not affiliated with or endorsed by Ankitects.")
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)

@@ -93,6 +93,7 @@ let project = Project(
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
                 "WKCompanionAppBundleIdentifier": "\(bundlePrefix).AmgiApp",
+                "CFBundleDisplayName": "Ankiple",
             ]),
             sources: ["Sources/Watch/**"],
             resources: ["Sources/WatchResources/**"],

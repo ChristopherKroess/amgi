@@ -24,7 +24,9 @@ enum DeckDetailSheet: Identifiable {
     case showDeckOptions
     case exportFile(URL)
     case createSubdeck
-    case extendLimit(DeckLimitKind)
+    case customStudy
+    case moveDeck
+    case filteredOptions
 
     var id: String {
         switch self {
@@ -32,7 +34,9 @@ enum DeckDetailSheet: Identifiable {
         case .showDeckOptions: "showDeckOptions"
         case .exportFile(let url): "exportFile-\(url.absoluteString)"
         case .createSubdeck: "createSubdeck"
-        case .extendLimit(let kind): "extendLimit-\(kind.noun)"
+        case .customStudy: "customStudy"
+        case .moveDeck: "moveDeck"
+        case .filteredOptions: "filteredOptions"
         }
     }
 }
@@ -41,17 +45,4 @@ enum DeckDetailSheet: Identifiable {
 enum DeckDetailAlert {
     case empty
     case error(title: String, message: String)
-}
-
-/// Which of today's two per-deck caps a custom-study extension raises.
-enum DeckLimitKind {
-    case new
-    case review
-
-    var noun: String {
-        switch self {
-        case .new: "New"
-        case .review: "Review"
-        }
-    }
 }

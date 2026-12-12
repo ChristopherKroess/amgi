@@ -22,6 +22,27 @@ extension DeckClient {
         rebuildFilteredDeck: { _ in 0 },
         emptyFilteredDeck: { _ in },
         extendLimits: { _, _, _ in },
+        customStudyDefaults: { _ in
+            CustomStudyDefaults(
+                tags: [.init(name: "verbs", include: false, exclude: false)],
+                extendNew: 10,
+                extendReview: 50,
+                availableNew: 42,
+                availableReview: 7
+            )
+        },
+        customStudy: { _, _ in },
+        unbury: { _ in },
+        reparent: { _, _ in },
+        filteredDeckDraft: { _ in
+            FilteredDeckDraft(
+                id: DeckID(0),
+                name: "Filtered Deck 1",
+                reschedule: true,
+                primary: .init(search: "deck:Default is:due", limit: 100, order: .random)
+            )
+        },
+        saveFilteredDeck: { _ in DeckID(1) },
         fetchDeckConfigContext: { _ in
             throw PreviewClientError.notImplementedInPreview("fetchDeckConfigContext")
         },

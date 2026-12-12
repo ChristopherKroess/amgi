@@ -22,6 +22,14 @@ public struct CardClient: Sendable {
     public var getCardFlags: @Sendable (_ cardId: CardID) async throws -> UInt32
     public var hasUndoableAction: @Sendable () async throws -> Bool
     public var removeCards: @Sendable (_ cardIds: [CardID]) async throws -> Void
+    /// Summary and review history for the Card Info screen.
+    public var cardStats: @Sendable (_ cardId: CardID) async throws -> CardStatsInfo
+    /// Moves cards to another deck; returns how many changed.
+    public var setDeck: @Sendable (_ cardIds: [CardID], _ deckId: DeckID) async throws -> Int
+    /// Repositions new cards in the new queue; returns how many changed.
+    public var reposition: @Sendable (_ cardIds: [CardID], _ options: RepositionOptions) async throws -> Int
+    /// The randomize/shift choices from the last reposition.
+    public var repositionDefaults: @Sendable () async throws -> RepositionOptions
 }
 
 extension CardClient: TestDependencyKey {

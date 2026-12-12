@@ -6,6 +6,41 @@ Notable changes per release. For everything else, see the
 Versions are `0.MINOR.PATCH` until 1.0: a minor release carries features, a
 patch release carries fixes only.
 
+## Unreleased
+
+AnkiMobile parity: the study tools that were missing, each backed by the
+engine's own RPC and probed against a live collection.
+
+### Studying
+
+- Feat: Card Info — scheduling summary (FSRS difficulty, stability and
+  retrievability, or SM-2 ease) and the full review history, from the reviewer
+  and from Browse.
+- Feat: a whiteboard over the card for working out answers by finger or Pencil,
+  with pen, eraser, undo and clear; cleared on every new card.
+- Feat: the full Custom Study dialog — raise today's new or review limit, review
+  forgotten cards, review ahead, preview new cards, or study by card state and
+  tag. The two "Increase … Limit" menu items fold into it.
+
+### Decks
+
+- Feat: create a filtered deck from the Library, edit an existing one's search,
+  limit, order, second filter and rescheduling, or build one from a Browse
+  search.
+- Feat: move a deck under another, or to the top level.
+- Feat: unbury a deck's buried cards.
+
+### Notes
+
+- Feat: Change Deck and Reposition New Cards for a Browse selection.
+
+### Fixes
+
+- Fix: the Library failed with "Couldn't Load Decks" on Xcode 27 builds. The
+  static linker dropped the objects holding `DeckClient`'s and `StatsClient`'s
+  live dependency conformances, so the app and the watch silently used the
+  unimplemented test clients. Both composition roots now bind them.
+
 ## 0.2.0 — 2026-09-19
 
 Two things that were quietly broken got fixed: media sync now waits for the

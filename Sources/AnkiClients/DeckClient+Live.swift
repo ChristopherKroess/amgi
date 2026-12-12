@@ -7,6 +7,7 @@
 
 import AnkiBackend
 import AnkiKit
+import AnkiProtoBridge
 import AnkiServices
 public import Dependencies
 import DependenciesMacros
@@ -17,6 +18,7 @@ private let logger = Logger(label: "com.ankiapp.deck.client")
 extension DeckClient: DependencyKey {
     public static let liveValue: Self = {
         @Dependency(\.decksService) var decks
+        @Dependency(\.ankiBackend) var backend
 
         return Self(
             fetchAll: {
@@ -63,6 +65,25 @@ extension DeckClient: DependencyKey {
                     try decks.extendLimits(deckId, newDelta, reviewDelta)
                     logger.info("Extended limits for deck \(deckId): new+\(newDelta) review+\(reviewDelta)")
                 }
+            },
+            customStudyDefaults: { deckId in
+                try await backend.invoke(.customStudyDefaults(deckId: deckId))
+            },
+            customStudy: { deckId, mode in
+                try await backend.invoke(.customStudy(deckId: deckId, mode: mode))
+                logger.info("Custom study on deck \(deckId): \(String(describing: mode))")
+            },
+            unbury: { deckId in
+                try await backend.invoke(.unburyDeck(deckId: deckId))
+            },
+            reparent: { deckId, newParent in
+                _ = try await backend.invoke(.reparentDecks(deckIds: [deckId], newParent: newParent))
+            },
+            filteredDeckDraft: { deckId in
+                try await backend.invoke(.filteredDeckDraft(deckId: deckId))
+            },
+            saveFilteredDeck: { draft in
+                try await backend.invoke(.saveFilteredDeck(draft))
             },
             fetchDeckConfigContext: { deckId in
                 try await backendOffload { try decks.fetchDeckConfigContext(deckId) }

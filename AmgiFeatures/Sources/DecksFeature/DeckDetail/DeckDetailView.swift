@@ -19,11 +19,12 @@ struct DeckDetailView: View {
     let deck: DeckInfo
 
     @Environment(\.palette) private var palette
+    @Environment(\.dismiss) private var dismiss
     @Dependency(\.collectionStore) private var store
     @State private var model: DeckDetailModel
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
-    @State private var limitDelta = ""
+    @State private var moveExclusions: Set<DeckID> = []
     @State private var pendingSubdeck: DeckInfo?
 
     init(deck: DeckInfo) {
@@ -144,25 +145,40 @@ struct DeckDetailView: View {
                         }
                     }
                 }
-                if !deck.isFiltered {
-                    Section {
+                Section {
+                    if deck.isFiltered {
+                        Button {
+                            destination = .sheet(.filteredOptions)
+                        } label: {
+                            Label("Filtered Deck Options…", systemImage: "line.3.horizontal.decrease.circle")
+                        }
+                    } else {
                         Button {
                             destination = .sheet(.showDeckOptions)
                         } label: {
                             Label("Deck Options…", systemImage: "slider.horizontal.3")
                         }
                         Button {
-                            limitDelta = Self.defaultNewDelta
-                            destination = .sheet(.extendLimit(.new))
+                            destination = .sheet(.customStudy)
                         } label: {
-                            Label("Increase New Limit…", systemImage: "plus.rectangle.on.rectangle")
+                            Label("Custom Study…", systemImage: "wand.and.stars")
                         }
-                        Button {
-                            limitDelta = Self.defaultReviewDelta
-                            destination = .sheet(.extendLimit(.review))
-                        } label: {
-                            Label("Increase Review Limit…", systemImage: "plus.rectangle.on.rectangle")
+                    }
+                    Button {
+                        Task { await model.unbury() }
+                    } label: {
+                        Label("Unbury Cards", systemImage: "sun.max")
+                    }
+                }
+                Section {
+                    Button {
+                        Task {
+                            let tree = (try? await store.tree()) ?? []
+                            moveExclusions = DeckPickerSheet.subtreeIDs(of: deck.id, in: tree)
+                            destination = .sheet(.moveDeck)
                         }
+                    } label: {
+                        Label("Move Deck…", systemImage: "folder")
                     }
                 }
                 Section {
@@ -231,17 +247,32 @@ private extension DeckDetailView {
                 onConfirm: { name in await model.createSubdeck(rawName: name) },
                 text: $newSubdeckName
             )
-        case .extendLimit(let kind):
-            TextPromptSheet(
-                title: "Increase Today's \(kind.noun) Limit",
-                placeholder: "Extra cards",
-                footer: "Extra \(kind.noun.lowercased()) cards to show today, on top of this deck's daily limit. Resets tomorrow.",
-                confirmLabel: "Increase",
-                keyboard: .numberPad,
-                isValid: { Self.parseDelta($0) != nil },
-                onConfirm: { text in await runExtendLimit(kind, delta: text) },
-                text: $limitDelta
-            )
+        case .customStudy:
+            CustomStudySheet(deckId: deck.id, deckName: shortTitle) { sessionDeck in
+                if let sessionDeck {
+                    pendingSubdeck = sessionDeck
+                } else {
+                    model.showFeedback("Today's limit increased")
+                }
+            }
+        case .moveDeck:
+            DeckPickerSheet(
+                title: "Move \"\(shortTitle)\"",
+                excluded: moveExclusions,
+                allowsTopLevel: true
+            ) { newParent in
+                let failure = await model.move(to: newParent)
+                if failure == nil {
+                    // The deck's full name changed; return to the library,
+                    // which reloads the tree.
+                    Task { @MainActor in dismiss() }
+                }
+                return failure
+            }
+        case .filteredOptions:
+            FilteredDeckSheet(deckId: deck.id) { _ in
+                model.showFeedback("Deck rebuilt")
+            }
         }
     }
 
@@ -289,19 +320,6 @@ private extension DeckDetailView {
         case .failure(let msg):
             destination = .alert(.error(title: "Couldn't export \"\(shortTitle)\"", message: msg))
         }
-    }
-
-    static let defaultNewDelta = "10"
-    static let defaultReviewDelta = "50"
-
-    static func parseDelta(_ text: String) -> Int32? {
-        guard let value = Int32(text.trimmingCharacters(in: .whitespaces)), value > 0 else { return nil }
-        return value
-    }
-
-    func runExtendLimit(_ kind: DeckLimitKind, delta: String) async -> String? {
-        guard let amount = Self.parseDelta(delta) else { return nil }
-        return await model.extendLimit(kind, by: amount)
     }
 
     // MARK: - Mapping

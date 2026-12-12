@@ -86,6 +86,20 @@ extension CardClient: DependencyKey {
             removeCards: { cardIds in
                 try await backend.invoke(.removeCards(cardIds: cardIds))
                 logger.info("Removed \(cardIds.count) cards")
+            },
+            cardStats: { cardId in
+                try await backend.invoke(.cardStats(cardId: cardId))
+            },
+            setDeck: { cardIds, deckId in
+                let count = try await backend.invoke(.setDeck(cardIds: cardIds, deckId: deckId))
+                logger.info("Moved \(count) cards to deck \(deckId)")
+                return count
+            },
+            reposition: { cardIds, options in
+                try await backend.invoke(.repositionNewCards(cardIds: cardIds, options: options))
+            },
+            repositionDefaults: {
+                try await backend.invoke(.repositionDefaults())
             }
         )
     }()

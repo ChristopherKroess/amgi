@@ -9,6 +9,8 @@ What Amgi does today. For how it is put together, see [ARCHITECTURE.md](ARCHITEC
 - **Keyboard control** — rate, reveal, and undo from a hardware keyboard, with the typed-answer field staying up across the reveal.
 - **Dual card rendering** — the Rust template engine renders cards exactly like desktop clients. Simple cards are auto-detected and drawn by a native SwiftUI renderer; complex cards fall back to a sandboxed WebKit host. A per-card chip shows which path is active, and the render mode can be pinned per template.
 - **MathJax and audio** — formula rendering and card audio playback in both renderers.
+- **Card Info** — the card's scheduling summary (FSRS difficulty, stability, retrievability, or SM-2 ease) and its full review history, from the reviewer and from Browse.
+- **Whiteboard** — draw over the card by finger or Pencil to work an answer out, with pen, eraser, undo and clear. Cleared on every new card.
 - **Today view** — an aggregate "due now" screen across every deck, with an up-next queue ordered by workload.
 
 ## Decks
@@ -16,13 +18,16 @@ What Amgi does today. For how it is put together, see [ARCHITECTURE.md](ARCHITEC
 - **Hierarchical deck tree** — recursive expand/collapse with new/learning/review count badges on every node, as a list or a grid.
 - **Deck detail** — per-deck counts, retention, average cards/day, mature card count, and subdeck breakdown.
 - **Per-deck study options** — FSRS weights editor with optimizer and simulator, preset CRUD, Easy Days, bury rules, review timer, auto-advance.
-- **Custom study and filtered decks** — extend today's new-card and review limits per deck, and rebuild or empty a filtered deck to return its cards to their home decks.
+- **Custom study** — every option of Anki's dialog: raise today's new or review limit, review forgotten cards, review ahead, preview new cards, or study by card state and tag.
+- **Filtered decks** — create one from the Library or from a Browse search, edit its search, limit, order, second filter and rescheduling, and rebuild or empty it.
+- **Deck tools** — move a deck under another (or to the top level) and unbury its buried cards.
 - **Import** — `.apkg` and `.colpkg` import, including from the iOS share sheet, with progress shown while it runs.
 
 ## Notes
 
 - **Browser** — search the whole collection with Anki search syntax, deck filter chips (a top-level deck includes its subdecks), tag chips, sorting, and lazy-loaded results.
 - **Editor** — rich field editing with accurate field names pulled from the Rust notetype RPC; multi-select for batch operations.
+- **Change deck and reposition** — move a selection's cards to another deck, or reposition its new cards in the new queue.
 - **Tags** — batch tagging from a selection, plus collection-wide tag management.
 - **Duplicates** — find notes that share a first field, which is the question Anki's `dupe:` operator does not answer.
 - **Image occlusion** — create and edit occlusion notes with rectangle, ellipse, polygon, and text masks, with reviewer parity with upstream Anki.

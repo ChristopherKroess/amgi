@@ -240,6 +240,35 @@ final class BrowseModel {
         await runBatch("flag", over: cardIDs) { try await self.cardClient.flag($0, value) }
     }
 
+    /// Moves every card of the selected notes to `deckId`. Returns nil on
+    /// success; otherwise an error message for the sheet to show.
+    func changeDeckSelected(_ noteIDs: Set<NoteID>, to deckId: DeckID) async -> String? {
+        let cardIDs = await collectCardIDs(for: noteIDs)
+        guard !cardIDs.isEmpty else { return "The selected notes have no cards." }
+        do {
+            _ = try await cardClient.setDeck(cardIDs, deckId)
+            store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
+            await performSearch(debounce: .zero)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Repositions the new cards among the selected notes. Returns nil on
+    /// success; otherwise an error message for the sheet to show.
+    func repositionSelected(_ noteIDs: Set<NoteID>, options: RepositionOptions) async -> String? {
+        let cardIDs = await collectCardIDs(for: noteIDs)
+        guard !cardIDs.isEmpty else { return "The selected notes have no cards." }
+        do {
+            _ = try await cardClient.reposition(cardIDs, options)
+            store.apply(CollectionChanges(card: true, studyQueues: true))
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     func deleteSelected(_ noteIDs: Set<NoteID>) async {
         await runBatch("delete", over: Array(noteIDs)) { try await self.noteClient.delete($0) }
         store.apply(CollectionChanges(card: true, note: true))

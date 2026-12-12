@@ -138,6 +138,26 @@ package struct BrowseView: View {
                 Task { await model.performSearch() }
             }
         }
+        .sheet(isPresented: $destination.changeDeck) {
+            DeckPickerSheet(title: "Change Deck") { deckId in
+                guard let deckId else { return nil }
+                let ids = selectionState.selectedNoteIDs
+                let failure = await model.changeDeckSelected(ids, to: deckId)
+                if failure == nil { selectionState.exitSelectMode() }
+                return failure
+            }
+        }
+        .sheet(isPresented: $destination.reposition) {
+            RepositionSheet(cardCountHint: selectionState.count) { options in
+                let ids = selectionState.selectedNoteIDs
+                let failure = await model.repositionSelected(ids, options: options)
+                if failure == nil { selectionState.exitSelectMode() }
+                return failure
+            }
+        }
+        .sheet(isPresented: $destination.createFilteredDeck) {
+            FilteredDeckSheet(initialSearch: model.searchQuery)
+        }
         .sheet(isPresented: $destination.batchTag) {
             BatchTagSheet(noteIDs: selectionState.selectedNoteIDs) {
                 Task {
@@ -202,6 +222,11 @@ package struct BrowseView: View {
                             destination = .findReplaceAll
                         }
                     }
+                    Section {
+                        Button("Create Filtered Deck…", systemImage: "line.3.horizontal.decrease.circle") {
+                            destination = .createFilteredDeck
+                        }
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis")
                 }
@@ -247,10 +272,24 @@ package struct BrowseView: View {
         }
         ToolbarItem(placement: .bottomBar) { Spacer() }
         ToolbarItem(placement: .bottomBar) {
-            Button {
-                destination = .findReplaceSelected
+            Menu {
+                Button {
+                    destination = .changeDeck
+                } label: {
+                    Label("Change Deck…", systemImage: "folder")
+                }
+                Button {
+                    destination = .reposition
+                } label: {
+                    Label("Reposition New Cards…", systemImage: "arrow.up.arrow.down")
+                }
+                Button {
+                    destination = .findReplaceSelected
+                } label: {
+                    Label("Find & Replace…", systemImage: "text.magnifyingglass")
+                }
             } label: {
-                Label("Find & Replace", systemImage: "text.magnifyingglass")
+                Label("More", systemImage: "ellipsis.circle")
             }
             .disabled(selectionState.isEmpty)
         }

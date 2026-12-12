@@ -23,6 +23,7 @@ package struct DeckListView: View {
     @Dependency(\.collectionStore) private var store
     @State private var model: DeckListModel
     @State private var showCreateSheet = false
+    @State private var showFilteredDeckSheet = false
     @State private var showBrowse = false
     @State private var renameTarget: DeckRowViewData?
     @State private var pendingDeck: DeckInfo?
@@ -81,6 +82,11 @@ package struct DeckListView: View {
                 showCreateSheet = false
             }
         }
+        .sheet(isPresented: $showFilteredDeckSheet) {
+            FilteredDeckSheet { newId in
+                Task { pendingDeck = await model.deckInfo(for: newId) }
+            }
+        }
         .sheet(item: $renameTarget) { row in
             RenameDeckSheet(deckId: DeckID(row.id), currentName: row.fullName) {
                 renameTarget = nil
@@ -115,6 +121,11 @@ package struct DeckListView: View {
                     Label("Browse Notes", systemImage: "doc.text")
                 }
                 #endif
+                Button {
+                    showFilteredDeckSheet = true
+                } label: {
+                    Label("Create Filtered Deck…", systemImage: "line.3.horizontal.decrease.circle")
+                }
                 Button(action: onImport) {
                     Label("Import Deck…", systemImage: "square.and.arrow.down")
                 }

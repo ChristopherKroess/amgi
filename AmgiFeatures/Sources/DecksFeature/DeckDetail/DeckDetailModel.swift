@@ -140,17 +140,23 @@ final class DeckDetailModel {
         }
     }
 
-    /// Raises today's new *or* review limit for this deck. Returns nil on
-    /// success; otherwise an error message to surface.
-    func extendLimit(_ kind: DeckLimitKind, by delta: Int32) async -> String? {
-        actionInFlight = true
-        defer { actionInFlight = false }
+    /// Restores buried cards in this deck and its children.
+    func unbury() async {
         do {
-            try await deckClient.extendLimits(
-                deck.id,
-                kind == .new ? delta : 0,
-                kind == .review ? delta : 0
-            )
+            try await deckClient.unbury(deck.id)
+            store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
+            await loadCounts()
+            showFeedback("Buried cards restored")
+        } catch {
+            showFeedback("Couldn't unbury: \(error.localizedDescription)")
+        }
+    }
+
+    /// Moves this deck under `newParent` (top level when nil). Returns nil
+    /// on success; otherwise an error message to surface.
+    func move(to newParent: DeckID?) async -> String? {
+        do {
+            try await deckClient.reparent(deck.id, newParent)
             store.apply(CollectionChanges(deck: true, studyQueues: true))
             return nil
         } catch {

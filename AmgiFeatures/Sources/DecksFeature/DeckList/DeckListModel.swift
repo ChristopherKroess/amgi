@@ -102,6 +102,12 @@ final class DeckListModel {
 
     /// First loaded deck that has cards waiting, projected to a `DeckInfo`
     /// for navigation. Nil while loading/empty or when nothing is due.
+    /// Looks a deck up by id, for navigating to one just created.
+    func deckInfo(for id: DeckID) async -> DeckInfo? {
+        let decks = (try? await deckClient.fetchAll()) ?? []
+        return decks.first { $0.id == id }
+    }
+
     func firstReviewableDeck() -> DeckInfo? {
         guard case .loaded(let rows, _, _) = state else { return nil }
         return rows.first(where: { $0.totalCount > 0 })?.asDeckInfo

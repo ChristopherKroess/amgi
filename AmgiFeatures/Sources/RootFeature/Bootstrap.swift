@@ -51,6 +51,16 @@ public enum AmgiRoot {
                 let backend = try AnkiBackend(preferredLangs: ["en"])
                 try openCollection(for: activeProfile.id, backend: backend)
                 $0.ankiBackend = backend
+                // Bound explicitly, not left to `DependencyKey` lookup. The
+                // modules are static frameworks, and the linker drops an
+                // archive member nothing references: `DeckClient+Live.o` and
+                // `StatsClient+Live.o` hold only their `DependencyKey`
+                // conformance, so with Xcode 27 they were stripped and the
+                // app silently resolved the unimplemented test clients
+                // ("Couldn't Load Decks"). Naming `liveValue` here keeps
+                // both objects linked.
+                $0.deckClient = .liveValue
+                $0.statsClient = .liveValue
                 $0.syncCoordinator = SyncCoordinator()
                 // Wire the Anki-backed concrete realization of the dictionary
                 // engine's abstract config store. Keeps the engine package

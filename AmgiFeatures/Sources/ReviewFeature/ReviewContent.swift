@@ -44,6 +44,8 @@ struct ReviewContent: View {
     @State private var cardActions = CardContextMenuModel()
     @State private var confirmDeleteNote = false
     @State private var lookupHighlight = LookupHighlight()
+    @Shared(.appStorage(ReviewPreferences.Keys.whiteboardEnabled))
+    private var whiteboardEnabled = false
 
     private var keyboardActive: Bool {
         destination == nil && !confirmDeleteNote
@@ -98,6 +100,15 @@ struct ReviewContent: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         ReviewPositionCounter(session: session)
                     }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        $whiteboardEnabled.withLock { $0.toggle() }
+                    } label: {
+                        Image(systemName: whiteboardEnabled ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
+                    }
+                    .accessibilityLabel(whiteboardEnabled ? "Hide Whiteboard" : "Show Whiteboard")
+                    .keyboardShortcut(keyboardActive ? KeyboardShortcut("w", modifiers: .command) : nil)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)

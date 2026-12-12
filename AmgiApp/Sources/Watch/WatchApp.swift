@@ -87,6 +87,10 @@ struct WatchApp: App {
                 mediaDbPath: mediaDbPath
             )
             $0.ankiBackend = backend
+            // Named so the static linker keeps the objects holding their
+            // `DependencyKey` conformances; see `AmgiRoot.bootstrap`.
+            $0.deckClient = .liveValue
+            $0.statsClient = .liveValue
         }
     }
 }

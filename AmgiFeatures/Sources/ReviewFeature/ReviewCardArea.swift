@@ -41,6 +41,8 @@ struct ReviewCardArea: View {
     @Environment(\.palette) private var palette
     @Shared(.appStorage(ReaderPreferences.Keys.dictionaryScanLength))
     private var dictionaryScanLength: Int = 16
+    @Shared(.appStorage(ReviewPreferences.Keys.whiteboardEnabled))
+    private var whiteboardEnabled = false
     @State private var showRenderModeSheet = false
     @State private var nativeAudioPlayer = NativeCardAudioPlayer()
 
@@ -83,6 +85,13 @@ struct ReviewCardArea: View {
             .padding(.horizontal)
 
             cardFlipRegion
+            #if canImport(UIKit) && canImport(PencilKit)
+            .overlay {
+                if whiteboardEnabled {
+                    WhiteboardOverlay(clearToken: session.currentCardId)
+                }
+            }
+            #endif
             .onChange(of: session.stopAudioRequestID) { _, _ in
                 if isNativeMode { nativeAudioPlayer.stop() }
             }

@@ -86,6 +86,12 @@ public struct CardActionSections: View {
 
     public var body: some View {
         Section {
+            Button { model.showCardInfo = true } label: {
+                Label("Card Info", systemImage: "info.circle")
+            }
+        }
+
+        Section {
             Button { act { await model.suspend(cardId) } } label: {
                 Label("Suspend Card", systemImage: "pause.circle")
             }
@@ -202,6 +208,11 @@ private struct CardActionPresentations: ViewModifier {
                 Button("Cancel", role: .cancel) { }
             } message: {
                 Text("0 = today, 1 = tomorrow, 3-7 = a random day in that range. Append ! to also reset the interval, e.g. 3!.")
+            }
+            .sheet(isPresented: $model.showCardInfo) {
+                if let cardId {
+                    CardInfoView(cardId: cardId)
+                }
             }
             .task(id: cardId) {
                 guard let cardId else { return }

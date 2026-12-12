@@ -100,12 +100,25 @@ import AnkiKit
         }
     }
 
-    @Test func findAndReplace_literalDollarReplacementWithEscape() throws {
+    // The engine treats `$` literally in a non-regex replacement (since 26.09),
+    // so callers must not escape it themselves.
+    @Test func findAndReplace_literalDollarReplacementIsVerbatim() throws {
         try withScratchCollection("notes-find-replace-dollar") { backend, _ in
             let id = try addBasicNote(backend, front: "price", back: "x")
             _ = try backend.invoke(.findAndReplace(
-                noteIds: [id], search: "price", replacement: "$$5",
+                noteIds: [id], search: "price", replacement: "$5 ${1}",
                 regex: false, matchCase: false, fieldName: "Front"
+            ))
+            #expect(try backend.invoke(.getNote(id: id)).flds == "$5 ${1}\(Self.separator)x")
+        }
+    }
+
+    @Test func findAndReplace_regexReplacementExpandsGroups() throws {
+        try withScratchCollection("notes-find-replace-regex-group") { backend, _ in
+            let id = try addBasicNote(backend, front: "price 5", back: "x")
+            _ = try backend.invoke(.findAndReplace(
+                noteIds: [id], search: "price (\\d)", replacement: "$$${1}",
+                regex: true, matchCase: false, fieldName: "Front"
             ))
             #expect(try backend.invoke(.getNote(id: id)).flds == "$5\(Self.separator)x")
         }

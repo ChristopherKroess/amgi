@@ -124,7 +124,7 @@ struct AddNoteAudioTests {
     @Test("a failed media write keeps the recording for retry")
     func failedWriteRetainsAudio() async throws {
         let url = try recording()
-        try await withDependencies {
+        await withDependencies {
             $0.mediaClient.save = { _, _ in throw AudioTestFailure.write }
             $0.mediaClient.delete = { _ in }
         } operation: {
@@ -144,7 +144,7 @@ struct AddNoteAudioTests {
         let first = try recording()
         let second = try recording()
         let log = MediaWrites()
-        try await withDependencies {
+        await withDependencies {
             $0.mediaClient.save = { data, filename in
                 if filename == second.lastPathComponent { throw AudioTestFailure.write }
                 await log.append(data: data, filename: filename)

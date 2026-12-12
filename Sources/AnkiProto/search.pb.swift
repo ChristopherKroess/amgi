@@ -8,7 +8,7 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
-// Copyright: Ankitects Pty Ltd and contributors
+// Copyright: Anki Software, LLC and contributors
 // License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html
 
 public import SwiftProtobuf
@@ -1018,7 +1018,7 @@ nonisolated extension Anki_Search_SearchNode: SwiftProtobuf.Message, SwiftProtob
           var hadOneofValue = false
           if let current = _storage._filter {
             hadOneofValue = true
-            if case .group(let m) = current {v = m}
+            if case .group(let m) = current {v = m; _storage._filter = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1031,7 +1031,7 @@ nonisolated extension Anki_Search_SearchNode: SwiftProtobuf.Message, SwiftProtob
           var hadOneofValue = false
           if let current = _storage._filter {
             hadOneofValue = true
-            if case .negated(let m) = current {v = m}
+            if case .negated(let m) = current {v = m; _storage._filter = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1068,7 +1068,7 @@ nonisolated extension Anki_Search_SearchNode: SwiftProtobuf.Message, SwiftProtob
           var hadOneofValue = false
           if let current = _storage._filter {
             hadOneofValue = true
-            if case .dupe(let m) = current {v = m}
+            if case .dupe(let m) = current {v = m; _storage._filter = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1089,7 +1089,7 @@ nonisolated extension Anki_Search_SearchNode: SwiftProtobuf.Message, SwiftProtob
           var hadOneofValue = false
           if let current = _storage._filter {
             hadOneofValue = true
-            if case .rated(let m) = current {v = m}
+            if case .rated(let m) = current {v = m; _storage._filter = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1134,7 +1134,7 @@ nonisolated extension Anki_Search_SearchNode: SwiftProtobuf.Message, SwiftProtob
           var hadOneofValue = false
           if let current = _storage._filter {
             hadOneofValue = true
-            if case .nids(let m) = current {v = m}
+            if case .nids(let m) = current {v = m; _storage._filter = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1195,7 +1195,7 @@ nonisolated extension Anki_Search_SearchNode: SwiftProtobuf.Message, SwiftProtob
           var hadOneofValue = false
           if let current = _storage._filter {
             hadOneofValue = true
-            if case .field(let m) = current {v = m}
+            if case .field(let m) = current {v = m; _storage._filter = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1608,7 +1608,7 @@ nonisolated extension Anki_Search_SortOrder: SwiftProtobuf.Message, SwiftProtobu
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .none(let m) = current {v = m}
+          if case .none(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1629,7 +1629,7 @@ nonisolated extension Anki_Search_SortOrder: SwiftProtobuf.Message, SwiftProtobu
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .builtin(let m) = current {v = m}
+          if case .builtin(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {

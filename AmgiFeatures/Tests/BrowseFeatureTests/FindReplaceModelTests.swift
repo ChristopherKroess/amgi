@@ -82,7 +82,10 @@ struct FindReplaceModelTests {
         #expect(model.canUndo)
     }
 
-    @Test func replacementDollarsAreLiteralUnlessRegex() async {
+    // Since 26.09 the engine escapes `$` in a non-regex replacement itself, so
+    // the model passes the user's text through untouched either way; escaping
+    // it here as well would store "$$5" for "$5".
+    @Test func replacementIsPassedThroughUnescaped() async {
         let calls = Calls()
         let model = makeModel(ids: [], calls: calls)
         model.find = "price"
@@ -90,7 +93,7 @@ struct FindReplaceModelTests {
         await model.apply()
         model.useRegex = true
         await model.apply()
-        #expect(calls.args.map(\.replacement) == ["$$5 $${1}", "$5 ${1}"])
+        #expect(calls.args.map(\.replacement) == ["$5 ${1}", "$5 ${1}"])
     }
 
     @Test func sameInputsCannotBeAppliedTwiceUntilChangedOrUndone() async {

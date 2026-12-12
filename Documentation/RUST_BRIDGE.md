@@ -97,6 +97,19 @@ multi-arch simulator build fails to link x86_64.
 files under `anki-upstream/proto/anki/` to produce Swift types in
 `Sources/AnkiProto/`.
 
-`anki-upstream/` is a submodule pinned to the `26.05` tag. Do not move it
+`anki-upstream/` is a submodule pinned to the `26.11` tag. Do not move it
 without coordinating: the generated protos and the service/method IDs are tied
 to that revision.
+
+Moving it to a new tag means, in order:
+
+1. Check out the tag in `anki-upstream/` and update its nested submodules.
+2. Re-apply `scripts/patches/anki-en-only.patch` by hand if it no longer
+   applies, and regenerate the patch from the diff.
+3. Match `prost` in `anki-bridge-rs/Cargo.toml` to the workspace's, and seed
+   `anki-bridge-rs/Cargo.lock` from `anki-upstream/Cargo.lock` so the engine
+   builds against the versions upstream tested.
+4. Run `build-xcframework.sh` and `generate-protos.sh`.
+5. Regenerate `Tests/AnkiProtoBridgeTests/Fixtures/dispatch-table.tsv` from the
+   new `backend.rs` the build writes under `anki-bridge-rs/target/`, and let
+   `DispatchTableTests` say which `ServiceCatalog` constants moved.

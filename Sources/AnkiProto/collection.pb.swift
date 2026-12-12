@@ -8,7 +8,7 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
-// Copyright: Ankitects Pty Ltd and contributors
+// Copyright: Anki Software, LLC and contributors
 // License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html
 
 public import SwiftProtobuf
@@ -120,6 +120,27 @@ public nonisolated struct Anki_Collection_OpChangesOnly: Sendable {
   public init() {}
 
   fileprivate var _changes: Anki_Collection_OpChanges? = nil
+}
+
+public nonisolated struct Anki_Collection_NestedOpChanges: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var changes: Anki_Collection_OpChangesOnly {
+    get {_changes ?? Anki_Collection_OpChangesOnly()}
+    set {_changes = newValue}
+  }
+  /// Returns true if `changes` has been explicitly set.
+  public var hasChanges: Bool {self._changes != nil}
+  /// Clears the value of `changes`. Subsequent reads from it will return its default value.
+  public mutating func clearChanges() {self._changes = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _changes: Anki_Collection_OpChangesOnly? = nil
 }
 
 public nonisolated struct Anki_Collection_OpChangesWithCount: Sendable {
@@ -719,6 +740,40 @@ nonisolated extension Anki_Collection_OpChangesOnly: SwiftProtobuf.Message, Swif
   }
 }
 
+nonisolated extension Anki_Collection_NestedOpChanges: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".NestedOpChanges"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}changes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._changes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._changes {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Anki_Collection_NestedOpChanges, rhs: Anki_Collection_NestedOpChanges) -> Bool {
+    if lhs._changes != rhs._changes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Anki_Collection_OpChangesWithCount: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".OpChangesWithCount"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}changes\0\u{1}count\0")
@@ -950,7 +1005,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .none(let m) = current {v = m}
+          if case .none(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -963,7 +1018,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .mediaSync(let m) = current {v = m}
+          if case .mediaSync(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -984,7 +1039,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .fullSync(let m) = current {v = m}
+          if case .fullSync(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -997,7 +1052,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .normalSync(let m) = current {v = m}
+          if case .normalSync(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1010,7 +1065,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .databaseCheck(let m) = current {v = m}
+          if case .databaseCheck(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1039,7 +1094,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .computeParams(let m) = current {v = m}
+          if case .computeParams(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1052,7 +1107,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .computeRetention(let m) = current {v = m}
+          if case .computeRetention(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1065,7 +1120,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .computeMemory(let m) = current {v = m}
+          if case .computeMemory(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1078,7 +1133,7 @@ nonisolated extension Anki_Collection_Progress: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .downloadUpdate(let m) = current {v = m}
+          if case .downloadUpdate(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {

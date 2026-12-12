@@ -8,7 +8,7 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
-// Copyright: Ankitects Pty Ltd and contributors
+// Copyright: Anki Software, LLC and contributors
 // License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html
 
 #if canImport(FoundationEssentials)
@@ -726,7 +726,7 @@ nonisolated extension Anki_Decks_Deck: SwiftProtobuf.Message, SwiftProtobuf._Mes
           var hadOneofValue = false
           if let current = _storage._kind {
             hadOneofValue = true
-            if case .normal(let m) = current {v = m}
+            if case .normal(let m) = current {v = m; _storage._kind = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -739,7 +739,7 @@ nonisolated extension Anki_Decks_Deck: SwiftProtobuf.Message, SwiftProtobuf._Mes
           var hadOneofValue = false
           if let current = _storage._kind {
             hadOneofValue = true
-            if case .filtered(let m) = current {v = m}
+            if case .filtered(let m) = current {v = m; _storage._kind = nil}
           }
           try decoder.decodeSingularMessageField(value: &v)
           if let v = v {
@@ -1107,7 +1107,7 @@ nonisolated extension Anki_Decks_Deck.KindContainer: SwiftProtobuf.Message, Swif
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .normal(let m) = current {v = m}
+          if case .normal(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1120,7 +1120,7 @@ nonisolated extension Anki_Decks_Deck.KindContainer: SwiftProtobuf.Message, Swif
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .filtered(let m) = current {v = m}
+          if case .filtered(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {

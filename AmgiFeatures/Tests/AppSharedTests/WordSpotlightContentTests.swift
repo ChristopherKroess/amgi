@@ -104,7 +104,7 @@ import Testing
         let notetype = Notetype(id: NotetypeID(1), fields: [
             .init(name: "Expression"), .init(name: "Reading"), .init(name: "Definition"),
         ])
-        try await withDependencies {
+        await withDependencies {
             $0.deckClient.fetchAll = { [DeckInfo(id: DeckID(1), name: "Vocabulary")] }
             $0.notetypesClient.get = { _ in notetype }
             $0.notesService.searchNoteIds = { _ in [sample.id] }
@@ -164,7 +164,7 @@ import Testing
         updated.notifications = keepNotifications
         updated.showWord = false
 
-        try await withDependencies {
+        await withDependencies {
             $0.deckClient.fetchAll = { throw CocoaError(.fileReadUnknown) }
         } operation: {
             let controller = WordSpotlightController()

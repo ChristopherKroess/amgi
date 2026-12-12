@@ -86,7 +86,7 @@ struct CollectionStoreTests {
 
     @Test @MainActor
     func invalidateAllBumpsGeneration() async throws {
-        await withDependencies {
+        withDependencies {
             $0.deckClient.fetchTree = { sampleTree }
         } operation: {
             let store = CollectionStore()

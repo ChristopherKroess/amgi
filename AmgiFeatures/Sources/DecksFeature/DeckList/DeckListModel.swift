@@ -113,7 +113,7 @@ final class DeckListModel {
         return rows.first(where: { $0.totalCount > 0 })?.asDeckInfo
     }
 
-    static func buildHeatmap(
+    nonisolated static func buildHeatmap(
         reviews: [Int: ReviewCountsAndTimes.Reviews]
     ) -> HeatmapCardData {
         var counts = [Int: Int](minimumCapacity: min(reviews.count, 365))

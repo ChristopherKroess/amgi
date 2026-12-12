@@ -36,7 +36,7 @@ struct DeckDetailView: View {
         Self.leafName(from: deck.name)
     }
 
-    static func leafName(from fullName: String) -> String {
+    nonisolated static func leafName(from fullName: String) -> String {
         String(fullName.split(separator: "::", omittingEmptySubsequences: true).last ?? Substring(fullName))
     }
 

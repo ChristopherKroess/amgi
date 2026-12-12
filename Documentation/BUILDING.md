@@ -10,7 +10,7 @@ The one place setup lives. [README](../README.md) and
 | iOS | 18.0+ |
 | watchOS | 11.0+ |
 | Xcode | 26.0+ (Swift 6.2) |
-| Rust | 1.92+ (via rustup), plus nightly with `rust-src` |
+| Rust | 1.99+ (via rustup), plus nightly with `rust-src` |
 | protoc | 3.0+ |
 | protoc-gen-swift | latest |
 | [mise](https://mise.jdx.dev) | installs the Tuist version pinned in `mise.toml` |
@@ -22,7 +22,7 @@ git clone --recursive https://github.com/antigluten/amgi.git
 cd amgi
 ```
 
-The `--recursive` matters: `anki-upstream/` is a submodule pinned to the `26.05`
+The `--recursive` matters: `anki-upstream/` is a submodule pinned to the `26.11`
 tag, and the Rust build needs it.
 
 ```bash

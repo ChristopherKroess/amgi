@@ -152,7 +152,7 @@ import AnkiServices
         // No typedAnswerState is set (no cards loaded), so revealAnswer() takes
         // the non-typed branch and immediately sets showAnswer = true.
         #expect(!session.showAnswer)
-        await session.revealAnswer()
+        session.revealAnswer()
         #expect(session.showAnswer,
                 "showAnswer should be true after revealAnswer() with no typed-answer state")
     }

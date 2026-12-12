@@ -8,6 +8,15 @@ patch release carries fixes only.
 
 ## Unreleased
 
+### Engine
+
+- Chore: the Anki engine moves from 26.05 to 26.11. Collections and sync are
+  unchanged (schema 18, sync protocol 11). The engine's media service gained
+  methods that shifted Media Check, trash, empty-trash and restore to new
+  indices; the dispatch table follows them.
+- Fix: Find & Replace no longer escapes `$` itself — the engine now does, and
+  doing both would have saved "$$5" for a replacement of "$5".
+
 AnkiMobile parity: the study tools that were missing, each backed by the
 engine's own RPC and probed against a live collection.
 

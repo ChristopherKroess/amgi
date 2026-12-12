@@ -1,6 +1,6 @@
 package import AppCore
 import AnkiClients
-package import AnkiKit
+import AnkiKit
 import Dependencies
 package import Foundation
 package import Observation

@@ -8,7 +8,7 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
-// Copyright: Ankitects Pty Ltd and contributors
+// Copyright: Anki Software, LLC and contributors
 // License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html
 
 public import SwiftProtobuf
@@ -1567,7 +1567,7 @@ nonisolated extension Anki_Scheduler_SchedulingState: SwiftProtobuf.Message, Swi
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .normal(let m) = current {v = m}
+          if case .normal(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1580,7 +1580,7 @@ nonisolated extension Anki_Scheduler_SchedulingState: SwiftProtobuf.Message, Swi
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .filtered(let m) = current {v = m}
+          if case .filtered(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1816,7 +1816,7 @@ nonisolated extension Anki_Scheduler_SchedulingState.Normal: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .new(let m) = current {v = m}
+          if case .new(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1829,7 +1829,7 @@ nonisolated extension Anki_Scheduler_SchedulingState.Normal: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .learning(let m) = current {v = m}
+          if case .learning(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1842,7 +1842,7 @@ nonisolated extension Anki_Scheduler_SchedulingState.Normal: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .review(let m) = current {v = m}
+          if case .review(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1855,7 +1855,7 @@ nonisolated extension Anki_Scheduler_SchedulingState.Normal: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .relearning(let m) = current {v = m}
+          if case .relearning(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1986,7 +1986,7 @@ nonisolated extension Anki_Scheduler_SchedulingState.Filtered: SwiftProtobuf.Mes
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .preview(let m) = current {v = m}
+          if case .preview(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -1999,7 +1999,7 @@ nonisolated extension Anki_Scheduler_SchedulingState.Filtered: SwiftProtobuf.Mes
         var hadOneofValue = false
         if let current = self.kind {
           hadOneofValue = true
-          if case .rescheduling(let m) = current {v = m}
+          if case .rescheduling(let m) = current {v = m; self.kind = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -3064,7 +3064,7 @@ nonisolated extension Anki_Scheduler_CustomStudyRequest: SwiftProtobuf.Message, 
         var hadOneofValue = false
         if let current = self.value {
           hadOneofValue = true
-          if case .cram(let m) = current {v = m}
+          if case .cram(let m) = current {v = m; self.value = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {

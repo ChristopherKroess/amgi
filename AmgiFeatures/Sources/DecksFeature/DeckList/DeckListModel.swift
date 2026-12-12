@@ -23,6 +23,9 @@ import Foundation
 @MainActor
 final class DeckListModel {
     var state: LibraryListContent.State = .loading
+    /// The last deck action's outcome, for the Library's haptic. Each action
+    /// gets a fresh sequence number so two deletes in a row both register.
+    var feedback: DeckActionFeedback?
 
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
@@ -90,12 +93,18 @@ final class DeckListModel {
         }
     }
 
+    func recordFeedback(_ kind: DeckActionFeedback.Kind) {
+        feedback = DeckActionFeedback(kind: kind, sequence: (feedback?.sequence ?? 0) + 1)
+    }
+
     func delete(_ id: DeckID) async {
         do {
             let changes = try await deckClient.delete(id)
             store.apply(changes)   // generation bump → the view's .task(id:) reloads
+            recordFeedback(.deleted)
         } catch {
             Log.decks.error("Delete failed: \(error)")
+            recordFeedback(.failed)
             await load()           // error path: no invalidation happened, reload manually
         }
     }
@@ -156,4 +165,17 @@ private extension DeckListModel {
         )
         return (hero, Self.buildHeatmap(reviews: reviewCounts))
     }
+}
+
+/// What a deck action just did, as the Library's haptic feedback reads it.
+struct DeckActionFeedback: Equatable {
+    enum Kind: Equatable {
+        case created
+        case renamed
+        case deleted
+        case failed
+    }
+
+    let kind: Kind
+    let sequence: Int
 }

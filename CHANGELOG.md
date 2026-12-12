@@ -42,6 +42,15 @@ engine's own RPC and probed against a live collection.
   selected text or scrolling from the card, and a grade only lands on a shown
   answer, so a fast double press can't rate the next card.
 
+### Feel
+
+- Polish: revealing an answer gives a light tick, distinct from a grade's
+  firmer impact; creating or renaming a deck confirms with a success haptic,
+  deleting one with a firm tap, and a failed delete with an error buzz.
+- Polish: the last card hands over to the session recap with the same
+  settle-in reveal an answer uses, instead of a hard cut (a cross-fade under
+  Reduce Motion).
+
 ### Sync
 
 - Feat (#37): sync to a self-hosted server over plain `http://` outside your

@@ -66,6 +66,7 @@ struct ReviewContent: View {
                     ReviewStartFailureView(message: startError) { session.start() }
                 } else if session.isFinished {
                     ReviewFinishedView(session: session, onDone: onDismiss)
+                        .transition(AmgiMotion.reveal)
                 } else {
                     ReviewCardArea(
                         session: session,
@@ -79,6 +80,9 @@ struct ReviewContent: View {
                     )
                 }
             }
+            // The last card hands over to the recap with the same settle-in
+            // reveal as an answer, instead of a hard cut.
+            .animation(AmgiMotion.standard, value: session.isFinished)
             .background(palette.background)
             .reviewHaptics(session: session)
             .reviewStudyNotice(session.studyNotice)
@@ -230,6 +234,12 @@ private struct ReviewHaptics: ViewModifier {
                 session.tappedRating == .again
                     ? .impact(weight: .medium)
                     : .impact(weight: .light)
+            }
+            // Revealing the answer gets the lightest tick of the set, below a
+            // grade's impact, so the two steps of a card feel distinct. Only
+            // the reveal: the reset to the next card's question is silent.
+            .sensoryFeedback(trigger: session.showAnswer) { _, shown in
+                shown ? .impact(flexibility: .soft, intensity: 0.5) : nil
             }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: session.undoneCount)
             .sensoryFeedback(trigger: session.isFinished) { _, finished in

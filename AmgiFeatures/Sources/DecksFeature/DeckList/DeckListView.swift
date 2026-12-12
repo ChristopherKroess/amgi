@@ -80,6 +80,7 @@ package struct DeckListView: View {
         .sheet(isPresented: $showCreateSheet) {
             CreateDeckSheet {
                 showCreateSheet = false
+                model.recordFeedback(.created)
             }
         }
         .sheet(isPresented: $showFilteredDeckSheet) {
@@ -90,9 +91,18 @@ package struct DeckListView: View {
         .sheet(item: $renameTarget) { row in
             RenameDeckSheet(deckId: DeckID(row.id), currentName: row.fullName) {
                 renameTarget = nil
+                model.recordFeedback(.renamed)
             }
         }
         .task(id: store.generation) { await model.load() }
+        .sensoryFeedback(trigger: model.feedback) { _, feedback in
+            switch feedback?.kind {
+            case .created, .renamed: .success
+            case .deleted: .impact(weight: .medium)
+            case .failed: .error
+            case nil: nil
+            }
+        }
     }
 
     @ToolbarContentBuilder

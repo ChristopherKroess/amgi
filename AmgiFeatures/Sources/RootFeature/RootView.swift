@@ -62,6 +62,14 @@ public struct RootView: View {
                 guard AmgiRoot.startupError == nil else { return }
                 await wordSpotlight.refresh()
             }
+            #if canImport(UIKit)
+            .task {
+                // After the first screen has drawn, so launch isn't competing
+                // with WebKit's process start.
+                try? await Task.sleep(for: .seconds(1.5))
+                CardWebViewPrewarmer.prewarm()
+            }
+            #endif
             .onChange(of: wordSpotlight.pendingLink, initial: true) { _, link in
                 guard let link else { return }
                 wordSheet = .word(link)

@@ -3,6 +3,7 @@
 //  AmgiAppTests
 //
 
+import AnkiKit
 import Foundation
 import Testing
 @testable import ReviewCore
@@ -57,5 +58,24 @@ struct ReviewInputBindingsTests {
 
     @Test func garbageIsRejectedSoTheCallerFallsBackToDefaults() {
         #expect(ReviewInputBindings(rawValue: "not json") == nil)
+    }
+}
+
+/// Cloze and Image Occlusion cards share one template; their ordinal is the
+/// cloze number, which used to index past the template list.
+struct TemplateIndexTests {
+    @Test func standardNotetypeUsesTheCardOrdinal() {
+        let notetype = Notetype(templates: [.init(name: "Forward"), .init(name: "Reverse")])
+        #expect(templateIndex(forCardOrd: 1, in: notetype) == 1)
+    }
+
+    @Test func clozeNotetypeAlwaysUsesItsOneTemplate() {
+        let notetype = Notetype(config: .init(kind: .cloze), templates: [.init(name: "Cloze")])
+        #expect(templateIndex(forCardOrd: 0, in: notetype) == 0)
+        #expect(templateIndex(forCardOrd: 4, in: notetype) == 0)
+    }
+
+    @Test func unknownNotetypeFallsBackToTheOrdinal() {
+        #expect(templateIndex(forCardOrd: 2, in: nil) == 2)
     }
 }

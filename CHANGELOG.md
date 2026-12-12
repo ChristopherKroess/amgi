@@ -51,6 +51,20 @@ engine's own RPC and probed against a live collection.
   settle-in reveal an answer uses, instead of a hard cut (a cross-fade under
   Reduce Motion).
 
+### Performance
+
+- Perf: WebKit's helper processes are started in the background shortly
+  after launch, so the first card of the first review doesn't pay for them.
+- Perf: a card goes up without waiting for the engine's answer-button
+  labels; they are computed alongside and swapped in before the reveal.
+
+### Reviewer
+
+- Fix: cloze and Image Occlusion cards past the first lost their template
+  name in the reviewer's chip row, edited the wrong template from the card
+  menu, and kept a per-template renderer choice for one cloze only. All cards
+  of a cloze note now resolve to its one template.
+
 ### Sync
 
 - Feat (#37): sync to a self-hosted server over plain `http://` outside your

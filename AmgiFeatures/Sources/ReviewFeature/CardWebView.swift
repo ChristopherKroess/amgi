@@ -129,6 +129,7 @@ struct CardWebView {
         config.allowsInlineMediaPlayback = true
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        CardWebViewPrewarmer.reviewerCreatedWebView()
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear

@@ -65,6 +65,7 @@ public final class ReviewSession {
     public private(set) var undoneCount: Int = 0
 
     public private(set) var isAdvancing: Bool = false
+    @ObservationIgnored private var intervalLabelGeneration = 0
     public var answerError: String?
     public private(set) var startError: String?
     /// A re-queue whose re-gather failed. Unlike a failed answer there is nothing
@@ -120,7 +121,10 @@ public final class ReviewSession {
 
     public var currentTemplateTarget: TemplateTarget? {
         guard let card = currentQueuedCard?.card, let note = currentNote else { return nil }
-        return TemplateTarget(notetypeId: note.mid, ordinal: Int(card.ord))
+        return TemplateTarget(
+            notetypeId: note.mid,
+            ordinal: templateIndex(forCardOrd: card.ord, in: notetypeCache[note.mid])
+        )
     }
 
     public var currentCardId: CardID? {
@@ -277,6 +281,29 @@ public final class ReviewSession {
                     answerError = error.localizedDescription
                 }
             }
+        }
+    }
+
+    /// Swaps in the engine's own button labels once they arrive.
+    ///
+    /// They are computed when the card is shown, not when the queue was
+    /// fetched — the learn-ahead collapse and day-rollover rules depend on the
+    /// current time, as on desktop — but off the critical path: the card goes
+    /// up with the locally formatted labels, which are hidden until the reveal,
+    /// and the engine's replace them a moment later.
+    private func refineIntervalLabels(for card: QueuedReviewCard) {
+        let scheduler = self.scheduler
+        let states = card.states
+        // A generation rather than the card id: a relearning card can come
+        // straight back with new states under the same id.
+        intervalLabelGeneration += 1
+        let generation = intervalLabelGeneration
+        Task {
+            let labels = await Task.detached {
+                (try? scheduler.describeNextStates(states)) ?? [:]
+            }.value
+            guard !labels.isEmpty, generation == intervalLabelGeneration else { return }
+            nextIntervals = labels
         }
     }
 
@@ -504,7 +531,11 @@ public final class ReviewSession {
         // The prefetched card was prepared against the *old* preferences.
         invalidatePrefetch()
         guard let queued = currentQueuedCard else { return }
-        let prefs = currentRenderEnginePreferences(mid: currentNote?.mid, ord: Int(queued.card.ord))
+        let ord = templateIndex(
+            forCardOrd: queued.card.ord,
+            in: currentNote.flatMap { notetypeCache[$0.mid] }
+        )
+        let prefs = currentRenderEnginePreferences(mid: currentNote?.mid, ord: ord)
         let resolution = resolveRenderMode(
             renderedFront: renderedFrontHTML,
             renderedBack: renderedBackHTML,
@@ -581,15 +612,6 @@ private extension ReviewSession {
         }
         preparedNext = nil
 
-        // Labels are computed when the card is shown, not when the queue was
-        // fetched: the engine's learn-ahead collapse and day-rollover rules
-        // depend on the current time, exactly as on desktop.
-        let scheduler = self.scheduler
-        let states = next.states
-        let engineLabels = await Task.detached {
-            (try? scheduler.describeNextStates(states)) ?? [:]
-        }.value
-
         currentQueuedCard = next
         currentNote = prepared.note
         if let notetype = prepared.notetype {
@@ -605,10 +627,11 @@ private extension ReviewSession {
         typedAnswer = ""
         frontHTML = prepared.frontHTML
         backHTML = prepared.renderedBackHTML  // back substitution happens at reveal
-        nextIntervals = engineLabels.isEmpty ? next.nextIntervals : engineLabels
+        nextIntervals = next.nextIntervals
         showAnswer = false
         reviewStartTime = .now
         stopAudioRequestID += 1
+        refineIntervalLabels(for: next)
 
         // Spend the user's reading time rendering the card after this one.
         prefetchFollowingCard(

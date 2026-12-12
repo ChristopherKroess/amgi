@@ -83,6 +83,17 @@ struct TypedAnswerPlaceholder {
     let clozeOrdinal: UInt32?
 }
 
+/// The template a card was generated from.
+///
+/// For a standard notetype that is the card's ordinal. A cloze notetype —
+/// Image Occlusion included — has a single template shared by every card, and
+/// there the ordinal is the cloze number, so indexing `templates` with it
+/// misses for every card past the first. Without the notetype, the ordinal is
+/// the best guess.
+nonisolated func templateIndex(forCardOrd ord: Int32, in notetype: Notetype?) -> Int {
+    notetype?.config.kind == .cloze ? 0 : Int(ord)
+}
+
 func prepareCard(
     for queued: QueuedReviewCard,
     notes: NotesService,
@@ -103,6 +114,7 @@ func prepareCard(
     // fetch failure only costs the chip-row label.
     var fetchedNotetype: Notetype?
     var templateName: String?
+    var templateOrd = Int(queued.card.ord)
     if let mid = note?.mid {
         let notetype: Notetype?
         if let cached = notetypeCache[mid] {
@@ -111,7 +123,8 @@ func prepareCard(
             fetchedNotetype = try? await notetypesClient.get(mid)
             notetype = fetchedNotetype
         }
-        let ord = Int(queued.card.ord)
+        templateOrd = templateIndex(forCardOrd: queued.card.ord, in: notetype)
+        let ord = templateOrd
         if let notetype, notetype.templates.indices.contains(ord) {
             templateName = notetype.templates[ord].name
         }
@@ -126,7 +139,7 @@ func prepareCard(
             notetypes: notetypes,
             cardRendering: cardRendering
         )
-        let prefs = currentRenderEnginePreferences(mid: note?.mid, ord: Int(queued.card.ord))
+        let prefs = currentRenderEnginePreferences(mid: note?.mid, ord: templateOrd)
         let resolution = resolveRenderMode(
             renderedFront: rendered.frontHTML,
             renderedBack: rendered.backHTML,

@@ -116,6 +116,9 @@ let project = Project(
             settings: .settings(base: signing.merging([
                 "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
                 "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                // The engine ships an arm64 watchOS slice only (see
+                // scripts/build-xcframework.sh): Series 9 / Ultra 2 and later.
+                "ARCHS[sdk=watchos*]": "arm64",
                 "SKIP_INSTALL": "YES",
             ]) { _, value in value })
         ),

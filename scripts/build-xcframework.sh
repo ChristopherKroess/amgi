@@ -72,6 +72,16 @@ cargo "+$NIGHTLY" build --locked \
     --target aarch64-apple-watchos-sim \
     --release
 
+echo "==> Building for watchOS device (aarch64-apple-watchos, build-std)..."
+# 64-bit arm64 only: Apple Watch Series 9 / Ultra 2 and later. Older watches
+# run the ILP32 arm64_32 ABI, which would need its own slice lipo'd in here;
+# the watch target builds ARCHS=arm64 to match.
+cargo "+$NIGHTLY" build --locked \
+    -Z build-std=std,panic_abort \
+    --manifest-path "$BRIDGE_DIR/Cargo.toml" \
+    --target aarch64-apple-watchos \
+    --release
+
 # Wrap one cdylib into AnkiRustLib.framework. $1 = rust triple, $2 = slice name,
 # $3 = CFBundleSupportedPlatforms entry, $4 = MinimumOSVersion.
 make_framework() {
@@ -121,6 +131,7 @@ rm -rf "$STAGE_DIR"
 make_framework aarch64-apple-ios            ios-device  iPhoneOS        "$IPHONEOS_DEPLOYMENT_TARGET"
 make_framework aarch64-apple-ios-sim        ios-sim     iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
 make_framework aarch64-apple-watchos-sim    watchos-sim WatchSimulator  "$WATCHOS_DEPLOYMENT_TARGET"
+make_framework aarch64-apple-watchos        watchos-device WatchOS      "$WATCHOS_DEPLOYMENT_TARGET"
 
 echo "==> Packaging XCFramework..."
 rm -rf "$OUTPUT_DIR"
@@ -128,6 +139,7 @@ xcodebuild -create-xcframework \
     -framework "$STAGE_DIR/ios-device/AnkiRustLib.framework" \
     -framework "$STAGE_DIR/ios-sim/AnkiRustLib.framework" \
     -framework "$STAGE_DIR/watchos-sim/AnkiRustLib.framework" \
+    -framework "$STAGE_DIR/watchos-device/AnkiRustLib.framework" \
     -output "$OUTPUT_DIR"
 
 echo "==> Restoring cargo binaries over the packaged ones (LINKEDIT alignment)..."
@@ -153,6 +165,7 @@ restore_binary() {
 restore_binary aarch64-apple-ios         ios-arm64
 restore_binary aarch64-apple-ios-sim     ios-arm64-simulator
 restore_binary aarch64-apple-watchos-sim watchos-arm64-simulator
+restore_binary aarch64-apple-watchos     watchos-arm64
 
 echo "==> Done! XCFramework at: $OUTPUT_DIR"
 echo "==> Contents:"

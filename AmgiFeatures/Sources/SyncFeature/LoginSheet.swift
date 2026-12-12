@@ -5,30 +5,39 @@
 //  Created by Vladimir Gusev on 27.03.2026.
 //
 
-import SwiftUI
+package import SwiftUI
 import Theme
 import AnkiClients
 import AnkiSync
 
-struct LoginSheet: View {
+package struct LoginSheet: View {
     @Environment(\.palette) private var palette
 
     @Binding var isPresented: Bool
     let onSuccess: () -> Void
+
+    package init(isPresented: Binding<Bool>, onSuccess: @escaping () -> Void) {
+        _isPresented = isPresented
+        self.onSuccess = onSuccess
+    }
 
     @State private var username = ""
     @State private var password = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
 
-    var body: some View {
+    package var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Username", text: $username)
+                    // AnkiWeb signs in with the account's email address.
+                    TextField("Email or Username", text: $username)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     SecureField("Password", text: $password)
+                        .textContentType(.password)
                 }
                 if let errorMessage {
                     Section {

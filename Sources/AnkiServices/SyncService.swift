@@ -39,7 +39,10 @@ extension SyncService: DependencyKey {
 
                     if let rawEndpoint = result.newEndpoint {
                         // Use the normalized form: Rust reads "http:/evil.com" as http://evil.com.
-                        guard let newEndpoint = try? SyncEndpoint.normalized(rawEndpoint) else {
+                        guard let newEndpoint = try? SyncEndpoint.normalized(
+                            rawEndpoint,
+                            cleartext: SyncEndpoint.redirectPolicy(from: endpoint)
+                        ) else {
                             throw SyncError(message: "The server redirected sync to an unencrypted public address. Sync stopped.")
                         }
                         auth = SyncAuth(hkey: auth.hkey, endpoint: newEndpoint)

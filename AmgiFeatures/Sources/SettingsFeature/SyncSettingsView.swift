@@ -82,6 +82,18 @@ struct SyncSettingsView: View {
                 tone: .info,
                 truncation: .middle
             )
+            if CleartextSyncConsent.isUnencryptedPublic(endpoint) {
+                SettingsSeparator()
+                SettingsValueRow(
+                    title: "Encryption",
+                    value: "None",
+                    systemImage: "lock.open",
+                    tone: .danger
+                )
+            }
+        }
+        if CleartextSyncConsent.isUnencryptedPublic(endpoint) {
+            SettingsFootnote("This server is reached over plain http:// outside your local network, so your password and cards travel unencrypted. Change it to an https:// address when you can.")
         }
 
         SettingsSectionHeader(title: "Account")
@@ -187,6 +199,7 @@ private struct ServerSetupView: View {
     @Shared(.syncMode) private var syncMode
     @State private var url: String = KeychainHelper.loadEndpoint() ?? ""
     @State private var endpointError: String?
+    @State private var cleartextRequest: CleartextSyncRequest?
     let onSave: () -> Void
 
     var body: some View {
@@ -232,6 +245,7 @@ private struct ServerSetupView: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+            .cleartextSyncConsent($cleartextRequest) { commit($0) }
         }
     }
 
@@ -242,8 +256,15 @@ private struct ServerSetupView: View {
 
 private extension ServerSetupView {
     func save() {
+        switch CleartextSyncConsent.check(trimmed) {
+        case .accepted(let url): commit(url)
+        case .needsConsent(let url, let host): cleartextRequest = CleartextSyncRequest(url: url, host: host)
+        case .rejected(let message): endpointError = message
+        }
+    }
+
+    func commit(_ normalized: String) {
         do {
-            let normalized = try SyncEndpoint.normalized(trimmed)
             try KeychainHelper.saveEndpoint(normalized)
             endpointError = nil
             $syncMode.withLock { $0 = .custom }

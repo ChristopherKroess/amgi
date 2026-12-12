@@ -26,8 +26,8 @@ public enum SyncEndpoint: Sendable {
             case .insecureScheme:
                 return """
                     http:// is only allowed for local or VPN addresses \
-                    (e.g. 192.168.x.x, 100.x.x.x, *.local). Use https:// \
-                    for anything else.
+                    (e.g. 192.168.x.x, 100.x.x.x, *.local) unless you allow \
+                    unencrypted sync. Use https:// for anything else.
                     """
             case .malformed:
                 return "That doesn't look like a valid server address."
@@ -35,9 +35,26 @@ public enum SyncEndpoint: Sendable {
         }
     }
 
-    /// Trims, defaults a missing scheme to https, and allows `http://` only
-    /// for private hosts — ATS doesn't cover the Rust sync client, so this is the only guard.
-    public static func normalized(_ raw: String) throws(ValidationError) -> String {
+    /// Which hosts may be reached over unencrypted `http://` (#37).
+    public enum CleartextPolicy: Sendable, Equatable {
+        /// LAN, loopback and VPN addresses only — the default.
+        case privateHostsOnly
+        /// Any host. The user opted in, having been warned that their
+        /// password and collection then travel unencrypted.
+        case anyHost
+        /// Private hosts, plus the one host the user already chose. Used to
+        /// vet a server-sent redirect: it may keep a cleartext connection on
+        /// the user's own server, but never move it somewhere else.
+        case privateHostsAnd(host: String)
+    }
+
+    /// Trims, defaults a missing scheme to https, and allows `http://` as
+    /// `cleartext` permits. ATS doesn't cover the Rust sync client, so this
+    /// is the only guard.
+    public static func normalized(
+        _ raw: String,
+        cleartext: CleartextPolicy = .privateHostsOnly
+    ) throws(ValidationError) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw .empty }
         // The Rust URL parser reads "\" as "/", so "http://evil.com\@10.0.0.1" connects to evil.com.
@@ -49,10 +66,35 @@ public enum SyncEndpoint: Sendable {
         guard let url = URL(string: withScheme), let host = url.host, !host.isEmpty else {
             throw .malformed
         }
-        if isCleartext, url.user != nil || url.password != nil || !isPrivateHost(host) {
-            throw .insecureScheme
+        if isCleartext {
+            // Credentials in the URL are refused whatever the policy: they are
+            // the classic disguise for a host other than the one displayed.
+            guard url.user == nil, url.password == nil else { throw .insecureScheme }
+            guard isCleartextAllowed(host: host, by: cleartext) else { throw .insecureScheme }
         }
         return withScheme
+    }
+
+    private static func isCleartextAllowed(host: String, by policy: CleartextPolicy) -> Bool {
+        if isPrivateHost(host) { return true }
+        switch policy {
+        case .privateHostsOnly:
+            return false
+        case .anyHost:
+            return true
+        case .privateHostsAnd(let chosen):
+            return !chosen.isEmpty && host.lowercased() == chosen.lowercased()
+        }
+    }
+
+    /// The policy for a redirect away from `endpoint`: cleartext may stay on
+    /// the user's own cleartext server, and an https endpoint is never
+    /// downgraded.
+    public static func redirectPolicy(from endpoint: String) -> CleartextPolicy {
+        guard endpoint.lowercased().hasPrefix("http://"),
+              let host = URL(string: endpoint)?.host, !host.isEmpty
+        else { return .privateHostsOnly }
+        return .privateHostsAnd(host: host)
     }
 
     static func isPrivateHost(_ rawHost: String) -> Bool {

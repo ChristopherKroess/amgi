@@ -25,6 +25,7 @@ struct ServerSetupSheet: View {
 
     @State private var serverURL: String = KeychainHelper.loadEndpoint() ?? ""
     @State private var endpointError: String?
+    @State private var cleartextRequest: CleartextSyncRequest?
 
     var body: some View {
         NavigationStack {
@@ -58,6 +59,7 @@ struct ServerSetupSheet: View {
                     Button("Cancel") { isPresented = false }
                 }
             }
+            .cleartextSyncConsent($cleartextRequest) { commit($0) }
         }
     }
 
@@ -65,8 +67,15 @@ struct ServerSetupSheet: View {
 
 extension ServerSetupSheet {
     func save() {
+        switch CleartextSyncConsent.check(serverURL) {
+        case .accepted(let url): commit(url)
+        case .needsConsent(let url, let host): cleartextRequest = CleartextSyncRequest(url: url, host: host)
+        case .rejected(let message): endpointError = message
+        }
+    }
+
+    func commit(_ url: String) {
         do {
-            let url = try SyncEndpoint.normalized(serverURL)
             try KeychainHelper.saveEndpoint(url)
             endpointError = nil
             $syncMode.withLock { $0 = .custom }

@@ -20,6 +20,7 @@ package struct OnboardingView: View {
     @State private var showSyncChoice = false
     @State private var serverURL = ""
     @State private var endpointError: String?
+    @State private var cleartextRequest: CleartextSyncRequest?
 
     package init() {}
 
@@ -114,14 +115,22 @@ package struct OnboardingView: View {
             Spacer()
         }
         .background(palette.background)
+        .cleartextSyncConsent($cleartextRequest) { commit($0) }
     }
 
 }
 
 private extension OnboardingView {
     func saveAndContinue() {
+        switch CleartextSyncConsent.check(serverURL) {
+        case .accepted(let url): commit(url)
+        case .needsConsent(let url, let host): cleartextRequest = CleartextSyncRequest(url: url, host: host)
+        case .rejected(let message): endpointError = message
+        }
+    }
+
+    func commit(_ url: String) {
         do {
-            let url = try SyncEndpoint.normalized(serverURL)
             try KeychainHelper.saveEndpoint(url)
             endpointError = nil
             $syncMode.withLock { $0 = .custom }

@@ -51,6 +51,41 @@ import Testing
         }
     }
 
+    // MARK: Opt-in cleartext (#37)
+
+    @Test func optingInAllowsCleartextToAPublicHost() throws {
+        #expect(try SyncEndpoint.normalized("http://sync.example.com:27701", cleartext: .anyHost)
+            == "http://sync.example.com:27701")
+        #expect(try SyncEndpoint.normalized("http://8.8.8.8", cleartext: .anyHost) == "http://8.8.8.8")
+    }
+
+    @Test func credentialsInACleartextURLAreRefusedEvenWhenOptedIn() {
+        #expect(throws: SyncEndpoint.ValidationError.insecureScheme) {
+            try SyncEndpoint.normalized("http://user:pass@sync.example.com", cleartext: .anyHost)
+        }
+        #expect(throws: SyncEndpoint.ValidationError.malformed) {
+            try SyncEndpoint.normalized(#"http://evil.com\@sync.example.com"#, cleartext: .anyHost)
+        }
+    }
+
+    @Test func aRedirectMayStayOnTheChosenCleartextHostOnly() throws {
+        let policy = SyncEndpoint.redirectPolicy(from: "http://sync.example.com:27701")
+        #expect(policy == .privateHostsAnd(host: "sync.example.com"))
+        #expect(try SyncEndpoint.normalized("http://SYNC.example.com:27701/shard2", cleartext: policy)
+            == "http://SYNC.example.com:27701/shard2")
+        #expect(throws: SyncEndpoint.ValidationError.insecureScheme) {
+            try SyncEndpoint.normalized("http://elsewhere.example.com", cleartext: policy)
+        }
+    }
+
+    @Test func anHTTPSEndpointIsNeverDowngradedByARedirect() {
+        let policy = SyncEndpoint.redirectPolicy(from: "https://sync.example.com")
+        #expect(policy == .privateHostsOnly)
+        #expect(throws: SyncEndpoint.ValidationError.insecureScheme) {
+            try SyncEndpoint.normalized("http://sync.example.com", cleartext: policy)
+        }
+    }
+
     @Test func httpsAndBareHostsAreUnchanged() throws {
         #expect(try SyncEndpoint.normalized("https://sync.example.com") == "https://sync.example.com")
         #expect(try SyncEndpoint.normalized("  sync.example.com\n") == "https://sync.example.com")

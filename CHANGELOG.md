@@ -31,6 +31,27 @@ engine's own RPC and probed against a live collection.
   forgotten cards, review ahead, preview new cards, or study by card state and
   tag. The two "Increase … Limit" menu items fold into it.
 
+### Reviewer controls
+
+- Feat (#35, #94): swipes and game-controller buttons can show the answer,
+  grade, undo or replay audio, with separate choices for the question and the
+  answer (Settings › Review › Gestures & Controllers). Swipes start unbound, so
+  nothing changes until you opt in; a controller gets a ready layout — A shows
+  the answer then grades Good, B/X/Y are Again/Hard/Easy, the D-pad runs
+  Again→Easy, the shoulders undo and replay. Swipes never take links, buttons,
+  selected text or scrolling from the card, and a grade only lands on a shown
+  answer, so a fast double press can't rate the next card.
+
+### Sync
+
+- Feat (#37): sync to a self-hosted server over plain `http://` outside your
+  local network, after a warning that says what travels unencrypted. LAN,
+  loopback and VPN addresses keep working without one. A server's redirect may
+  stay on the same unencrypted host, but can never move sync to another one or
+  downgrade an https server. Settings flags an unencrypted public server.
+- Note (#24): the rating popup after each answer was removed in 0.2.0, so there
+  is no setting to add.
+
 ### Decks
 
 - Feat: create a filtered deck from the Library, edit an existing one's search,
